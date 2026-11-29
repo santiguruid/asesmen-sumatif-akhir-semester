@@ -3591,6 +3591,45 @@ function bukaFormSoal(item = null) {
         el.addEventListener('change', () => renderCekGambarForm());
       });
 
+      const wadahOpsiPg = document.getElementById('wadah-opsi-pg');
+      const opsiGbrForm = opsiGambarMapToObj(item?.opsiJawaban);
+      if (wadahOpsiPg) wadahOpsiPg._opsiGbr = opsiGbrForm;
+
+      const renderGbrOpsiForm = kode => {
+        const slot = document.getElementById(`wadah-gbr-opsi-${kode}`);
+        if (!slot) return;
+        const gbr = opsiGbrForm[kode] || '';
+        slot.innerHTML = `
+          ${gbr ? `<img src="${esc(gbr)}" alt="Gambar opsi ${kode}" class="dnc-opsi-edit-thumb" data-form-opsi-zoom="${kode}" title="Klik untuk perbesar gambar opsi">` : ''}
+          <label class="dnc-tombol dnc-tombol-sekunder dnc-tombol-kecil" style="height:26px;font-size:11px;cursor:pointer">
+            <span>${gbr ? `Ganti Gbr ${kode}` : `+ Gambar Opsi ${kode}`}</span>
+            <input type="file" accept="image/*" data-form-opsi-file="${kode}" style="display:none">
+          </label>
+          ${gbr ? `<button type="button" class="dnc-tombol dnc-tombol-bahaya dnc-tombol-kecil" style="height:26px;font-size:11px" data-form-opsi-hapus="${kode}">Hapus</button>` : ''}`;
+
+        slot.querySelector(`[data-form-opsi-zoom="${kode}"]`)?.addEventListener('click', () => {
+          if (opsiGbrForm[kode]) bukaZoomGambarDnc(opsiGbrForm[kode]);
+        });
+        slot.querySelector(`[data-form-opsi-hapus="${kode}"]`)?.addEventListener('click', () => {
+          opsiGbrForm[kode] = '';
+          renderGbrOpsiForm(kode);
+        });
+        slot.querySelector(`[data-form-opsi-file="${kode}"]`)?.addEventListener('change', async e => {
+          const fileGbr = e.target.files[0];
+          if (!fileGbr) return;
+          try {
+            const terkompres = await kompresFileGambarLokal(fileGbr, 640);
+            if (!terkompres) throw new Error('Ukuran gambar opsi terlalu besar atau format tidak didukung.');
+            opsiGbrForm[kode] = terkompres;
+            renderGbrOpsiForm(kode);
+            tampilkanToast(`Gambar opsi ${kode} berhasil dipasang.`);
+          } catch (err) {
+            tampilkanToast(err.message || 'Gagal memuat gambar opsi.', 'error');
+          }
+        });
+      };
+
+      ['A', 'B', 'C', 'D', 'E'].forEach(renderGbrOpsiForm);
       perbaruiTampilanTipe();
     },
     onSubmit: async () => {
@@ -3620,10 +3659,21 @@ function bukaFormSoal(item = null) {
 
       let opsiJawaban = [];
       if (adalahTipeBeropsi(tipeSoal)) {
+        const petaGbrOpsi = document.getElementById('wadah-opsi-pg')?._opsiGbr || {};
+        const opsiMentah = [];
         ['A', 'B', 'C', 'D', 'E'].forEach(k => {
-          const val = document.getElementById(`f-opsi-${k}`).value.trim();
-          if (val) opsiJawaban.push({ kode: k, teks: val });
+          let val = document.getElementById(`f-opsi-${k}`).value.trim();
+          let gbr = petaGbrOpsi[k] || '';
+          if (!gbr && val) {
+            const eksOpsi = ekstrakLinkGambarDariTeks(val);
+            if (eksOpsi.urlGambar) {
+              val = eksOpsi.teksBersih;
+              gbr = eksOpsi.urlGambar;
+            }
+          }
+          if (val || gbr) opsiMentah.push({ kode: k, teks: val, gambar: gbr });
         });
+        opsiJawaban = await siapkanOpsiJawabanSimpan(opsiMentah);
         if (opsiJawaban.length < 2) throw new Error('Soal Pilihan Ganda wajib memiliki minimal 2 opsi jawaban.');
         if (tipeSoal === 'Pilihan Ganda') {
           kunciJawaban = kunciJawaban.toUpperCase().replace(/[^A-E]/g, '').slice(0, 1);
