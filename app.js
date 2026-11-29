@@ -637,14 +637,24 @@ function adalahRoleSiswa(role) {
 }
 
 function normalisasiKategoriSoal(val) {
-  return String(val || '').trim().toUpperCase() === 'TKA' ? 'TKA' : 'ASAS';
+  const s = String(val || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  if (s === 'TKA') return 'TKA';
+  if (s === 'PR' || s === 'PEKERJAAN RUMAH') return 'PR';
+  if (s === 'ULANGAN HARIAN' || s === 'UH' || s === 'ULANGAN') return 'Ulangan Harian';
+  return 'ASAS';
+}
+
+function kelasBadgeKategoriSoal(kat) {
+  const k = normalisasiKategoriSoal(kat);
+  if (k === 'TKA') return 'dnc-badge-tka';
+  if (k === 'PR') return 'dnc-badge-pr';
+  if (k === 'Ulangan Harian') return 'dnc-badge-uh';
+  return 'dnc-badge-asas';
 }
 
 function badgeKategoriSoal(kat) {
   const k = normalisasiKategoriSoal(kat);
-  return k === 'TKA'
-    ? '<span class="dnc-badge dnc-badge-tka">TKA</span>'
-    : '<span class="dnc-badge dnc-badge-asas">ASAS</span>';
+  return `<span class="dnc-badge ${kelasBadgeKategoriSoal(k)}">${esc(k)}</span>`;
 }
 
 function buatSandiSementaraBimbel(panjang = 8) {
