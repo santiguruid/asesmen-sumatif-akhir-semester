@@ -38,7 +38,7 @@ const MENU_DAFTAR = [
 
 const TINGKAT_LIST = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 const TIPE_SOAL_LIST = ['Pilihan Ganda', 'Pilihan Ganda Kompleks', 'Benar/Salah', 'Isian Singkat', 'Uraian'];
-const KATEGORI_SOAL_LIST = ['ASAS', 'TKA'];
+const KATEGORI_SOAL_LIST = ['ASAS', 'TKA', 'PR', 'Ulangan Harian'];
 // ===== AKHIR BLOK: DNC_CONFIG =====
 
 // ===== BLOK: DNC_PWA =====
