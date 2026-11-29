@@ -6068,6 +6068,7 @@ function bukaModalImporWord() {
           : (it.tipeSoal === 'Pilihan Ganda Kompleks'
             ? normalisasiKunciKompleks(it.kunciJawaban)
             : (it.tipeSoal === 'Benar/Salah' ? normalisasiKunciBenarSalah(it.kunciJawaban) : it.kunciJawaban));
+        const opsiSimpan = adalahTipeBeropsi(it.tipeSoal) ? await siapkanOpsiJawabanSimpan(it.opsiJawaban) : [];
 
         await dbCreate(COLLECTIONS.bankSoal, {
           kodeSoal: kodeUnik,
@@ -6080,7 +6081,7 @@ function bukaModalImporWord() {
           urlGambar,
           urlGambarAsli: urlGambar.startsWith('data:image/') ? '' : (it.urlGambarAsli || ''),
           gambarTerverifikasi: Boolean(urlGambar && it.gambarTerverifikasi),
-          opsiJawaban: adalahTipeBeropsi(it.tipeSoal) ? it.opsiJawaban : [],
+          opsiJawaban: opsiSimpan,
           kunciJawaban: kunciSimpan,
           bobotNilai: Number(it.bobotNilai),
           statusAktif: true,
