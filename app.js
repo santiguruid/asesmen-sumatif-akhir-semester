@@ -7469,7 +7469,11 @@ function renderSoalAktifM5() {
         ${soal.opsiTampil.map(o => `
           <button type="button" class="dnc-opsi-item ${jwb.jawaban === o.kodeAsli ? 'terpilih' : ''}" data-pilih-opsi="${esc(o.kodeAsli)}">
             <span class="dnc-opsi-kode">${esc(o.labelTampil)}</span>
-            <span>${esc(o.teks)}</span>
+            <div class="dnc-opsi-konten">
+              ${o.teks ? `<span>${esc(o.teks)}</span>` : ''}
+              ${o.gambar ? `<img src="${esc(o.gambar)}" alt="Gambar opsi ${esc(o.labelTampil)}" class="dnc-opsi-gambar">` : ''}
+              ${o.gambar ? `<span class="dnc-form-bantuan" style="color:var(--primary);text-decoration:underline;width:fit-content" data-m5-zoom-opsi="${esc(o.kodeAsli)}">Perbesar gambar</span>` : ''}
+            </div>
           </button>`).join('')}
       </div>`;
     konten.querySelectorAll('[data-pilih-opsi]').forEach(btn => {
@@ -7477,6 +7481,13 @@ function renderSoalAktifM5() {
         jwb.jawaban = btn.dataset.pilihOpsi;
         renderSoalAktifM5();
         await autosaveJawabanUjian();
+      });
+    });
+    konten.querySelectorAll('[data-m5-zoom-opsi]').forEach(el => {
+      el.addEventListener('click', e => {
+        e.stopPropagation();
+        const opt = soal.opsiTampil.find(x => x.kodeAsli === el.dataset.m5ZoomOpsi);
+        if (opt?.gambar) bukaZoomGambarDnc(opt.gambar);
       });
     });
   } else if (soal.tipeSoal === 'Pilihan Ganda Kompleks') {
@@ -7492,7 +7503,11 @@ function renderSoalAktifM5() {
             <button type="button" class="dnc-opsi-item ${aktif ? 'terpilih' : ''}" data-toggle-kompleks="${esc(o.kodeAsli)}">
               <span class="dnc-opsi-cek">${aktif ? '✓' : ''}</span>
               <span class="dnc-opsi-kode">${esc(o.labelTampil)}</span>
-              <span>${esc(o.teks)}</span>
+              <div class="dnc-opsi-konten">
+                ${o.teks ? `<span>${esc(o.teks)}</span>` : ''}
+                ${o.gambar ? `<img src="${esc(o.gambar)}" alt="Gambar opsi ${esc(o.labelTampil)}" class="dnc-opsi-gambar">` : ''}
+                ${o.gambar ? `<span class="dnc-form-bantuan" style="color:var(--primary);text-decoration:underline;width:fit-content" data-m5-zoom-opsi="${esc(o.kodeAsli)}">Perbesar gambar</span>` : ''}
+              </div>
             </button>`;
         }).join('')}
       </div>`;
@@ -7505,6 +7520,13 @@ function renderSoalAktifM5() {
         jwb.jawaban = [...setBaru].sort().join(', ');
         renderSoalAktifM5();
         await autosaveJawabanUjian();
+      });
+    });
+    konten.querySelectorAll('[data-m5-zoom-opsi]').forEach(el => {
+      el.addEventListener('click', e => {
+        e.stopPropagation();
+        const opt = soal.opsiTampil.find(x => x.kodeAsli === el.dataset.m5ZoomOpsi);
+        if (opt?.gambar) bukaZoomGambarDnc(opt.gambar);
       });
     });
   } else if (soal.tipeSoal === 'Benar/Salah') {
