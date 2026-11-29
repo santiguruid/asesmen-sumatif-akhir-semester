@@ -5400,7 +5400,9 @@ function bukaModalImporWord() {
     if (!wadah) return;
 
     const jmlValid = daftarEkstrak.filter(x => x.valid).length;
-    const jmlBergambar = daftarEkstrak.filter(x => Boolean(x.urlGambar)).length;
+    const jmlBergambar = daftarEkstrak.filter(x =>
+      Boolean(x.urlGambar) || (x.opsiJawaban || []).some(o => Boolean(o.gambar))
+    ).length;
     const jmlPeringatanGbr = daftarEkstrak.filter(x => {
       if (!x.urlGambar) return false;
       const cek = analisisKesesuaianGambarSoal(x, x.statusMuatGambar || 'belum');
@@ -5411,7 +5413,7 @@ function bukaModalImporWord() {
 
     info.textContent = daftarEkstrak.length
       ? `Terdeteksi ${daftarEkstrak.length} butir soal (${jmlValid} Valid, ${daftarEkstrak.length - jmlValid} Perlu Perbaikan${jmlBergambar ? `, ${jmlBergambar} Bergambar` : ''}${jmlPeringatanGbr ? `, ${jmlPeringatanGbr} Cek Ulang Gambar/Kunci` : ''}). Poin ditetapkan otomatis (PG/PGK/BS = 1, Isian = 2).`
-      : 'Unggah file soal format bebas (.docx, .pdf, .xlsx, .xls, .csv, .txt, atau gambar .png/.jpg/.webp) tanpa perlu bobot manual — poin otomatis PG/PGK/BS = 1, Isian = 2.';
+      : 'Unggah file soal format bebas (.docx, .pdf, .xlsx, .xls, .csv, .txt, atau gambar .png/.jpg/.webp) tanpa perlu bobot manual — mendukung gambar pada soal & opsi PG/PGK.';
 
     if (!daftarEkstrak.length) {
       wadah.innerHTML = '';
@@ -5443,12 +5445,13 @@ function bukaModalImporWord() {
           <tbody>
             ${daftarEkstrak.map((it, idx) => {
               const petaOpsi = opsiMapToObj(it.opsiJawaban);
+              const petaOpsiGbr = opsiGambarMapToObj(it.opsiJawaban);
               const autoPoin = adalahTipePoinOtomatis(it.tipeSoal);
               const poinButir = poinEfektifSoal(it);
               const cekGbr = it.urlGambar ? analisisKesesuaianGambarSoal(it, it.statusMuatGambar || 'belum') : null;
               const htmlGambarEdit = `
                 <div style="margin-top:6px">
-                  <input class="dnc-input" style="height:28px;font-size:11px" data-w-gambar="${idx}" placeholder="Link sumber gambar (opsional — atau unggah file lokal di bawah)" value="${esc(it.urlGambar && !it.urlGambar.startsWith('data:image/') ? (it.urlGambarAsli || it.urlGambar) : '')}">
+                  <input class="dnc-input" style="height:28px;font-size:11px" data-w-gambar="${idx}" placeholder="Link sumber gambar soal (opsional — atau unggah file lokal di bawah)" value="${esc(it.urlGambar && !it.urlGambar.startsWith('data:image/') ? (it.urlGambarAsli || it.urlGambar) : '')}">
                 </div>
                 <div class="dnc-gbr-aksi-row">
                   <label class="dnc-tombol dnc-tombol-sekunder dnc-tombol-kecil" style="height:26px;font-size:11px;cursor:pointer">
@@ -5472,11 +5475,24 @@ function bukaModalImporWord() {
                   </div>` : ''}`;
               const htmlOpsiEdit = adalahTipeBeropsi(it.tipeSoal)
                 ? `<div class="dnc-opsi-edit-grid">
-                    ${['A', 'B', 'C', 'D', 'E'].map(hrf => `
-                      <div class="dnc-opsi-edit-baris">
-                        <span class="dnc-opsi-edit-kode">${hrf}.</span>
-                        <input class="dnc-input" data-w-opsi-idx="${idx}" data-w-opsi-kode="${hrf}" placeholder="Opsi ${hrf}" value="${esc(petaOpsi[hrf])}">
-                      </div>`).join('')}
+                    ${['A', 'B', 'C', 'D', 'E'].map(hrf => {
+                      const gbrOpsi = petaOpsiGbr[hrf];
+                      return `
+                      <div class="dnc-opsi-edit-kartu">
+                        <div class="dnc-opsi-edit-baris">
+                          <span class="dnc-opsi-edit-kode">${hrf}.</span>
+                          <input class="dnc-input" data-w-opsi-idx="${idx}" data-w-opsi-kode="${hrf}" placeholder="Teks opsi ${hrf} (atau gambar)" value="${esc(petaOpsi[hrf])}">
+                        </div>
+                        <div class="dnc-opsi-edit-gbr-row">
+                          ${gbrOpsi ? `<img class="dnc-opsi-edit-thumb" data-w-opsi-zoom="${idx}|${hrf}" src="${esc(gbrOpsi)}" alt="Gambar opsi ${hrf}" title="Klik untuk perbesar gambar opsi">` : ''}
+                          <label class="dnc-tombol dnc-tombol-sekunder dnc-tombol-kecil" style="height:22px;font-size:10px;padding:0 6px;cursor:pointer">
+                            <span>${gbrOpsi ? 'Ganti Gbr' : '+ Gbr Opsi'}</span>
+                            <input type="file" accept="image/*" data-w-opsi-file="${idx}|${hrf}" style="display:none">
+                          </label>
+                          ${gbrOpsi ? `<button type="button" class="dnc-tombol dnc-tombol-bahaya dnc-tombol-kecil" style="height:22px;font-size:10px;padding:0 6px" data-w-opsi-hapus-gbr="${idx}|${hrf}">Hapus</button>` : ''}
+                        </div>
+                      </div>`;
+                    }).join('')}
                   </div>`
                 : '';
               return `
@@ -5644,14 +5660,68 @@ function bukaModalImporWord() {
       el.addEventListener('change', () => {
         const i = Number(el.dataset.wOpsiIdx);
         const kode = el.dataset.wOpsiKode;
-        const val = el.value.trim();
+        let val = el.value.trim();
+        const lama = (daftarEkstrak[i].opsiJawaban || []).find(o => o.kode === kode);
+        let gbr = lama?.gambar || '';
+        const eks = ekstrakLinkGambarDariTeks(val);
+        if (eks.urlGambar) {
+          val = eks.teksBersih;
+          gbr = eks.urlGambar;
+        }
         const daftar = (daftarEkstrak[i].opsiJawaban || []).filter(o => o.kode !== kode);
-        if (val) daftar.push({ kode, teks: val });
+        if (val || gbr) daftar.push({ kode, teks: val, gambar: gbr });
         daftar.sort((a, b) => a.kode.localeCompare(b.kode));
         daftarEkstrak[i].opsiJawaban = daftar;
         validasiItemSoalPintar(daftarEkstrak[i]);
         if (daftarEkstrak[i].valid) daftarEkstrak[i].dipilih = true;
         renderPratinjauWord();
+      });
+    });
+
+    wadah.querySelectorAll('[data-w-opsi-file]').forEach(el => {
+      el.addEventListener('change', async () => {
+        const [iStr, kode] = String(el.dataset.wOpsiFile || '').split('|');
+        const i = Number(iStr);
+        const fileGbr = el.files[0];
+        if (!fileGbr || !daftarEkstrak[i] || !kode) return;
+        try {
+          const terkompres = await kompresFileGambarLokal(fileGbr, 640);
+          if (!terkompres) throw new Error('Ukuran gambar opsi terlalu besar atau format tidak didukung.');
+          const lama = (daftarEkstrak[i].opsiJawaban || []).find(o => o.kode === kode);
+          const daftar = (daftarEkstrak[i].opsiJawaban || []).filter(o => o.kode !== kode);
+          daftar.push({ kode, teks: lama?.teks || '', gambar: terkompres });
+          daftar.sort((a, b) => a.kode.localeCompare(b.kode));
+          daftarEkstrak[i].opsiJawaban = daftar;
+          validasiItemSoalPintar(daftarEkstrak[i]);
+          if (daftarEkstrak[i].valid) daftarEkstrak[i].dipilih = true;
+          renderPratinjauWord();
+          tampilkanToast(`Gambar opsi ${kode} pada soal #${i + 1} berhasil dipasang.`);
+        } catch (err) {
+          tampilkanToast(err.message || 'Gagal memuat gambar opsi.', 'error');
+        }
+      });
+    });
+
+    wadah.querySelectorAll('[data-w-opsi-hapus-gbr]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [iStr, kode] = String(btn.dataset.wOpsiHapusGbr || '').split('|');
+        const i = Number(iStr);
+        if (!daftarEkstrak[i] || !kode) return;
+        const lama = (daftarEkstrak[i].opsiJawaban || []).find(o => o.kode === kode);
+        const daftar = (daftarEkstrak[i].opsiJawaban || []).filter(o => o.kode !== kode);
+        if (lama?.teks) daftar.push({ kode, teks: lama.teks, gambar: '' });
+        daftar.sort((a, b) => a.kode.localeCompare(b.kode));
+        daftarEkstrak[i].opsiJawaban = daftar;
+        validasiItemSoalPintar(daftarEkstrak[i]);
+        renderPratinjauWord();
+      });
+    });
+
+    wadah.querySelectorAll('[data-w-opsi-zoom]').forEach(img => {
+      img.addEventListener('click', () => {
+        const [iStr, kode] = String(img.dataset.wOpsiZoom || '').split('|');
+        const opsi = (daftarEkstrak[Number(iStr)]?.opsiJawaban || []).find(o => o.kode === kode);
+        if (opsi?.gambar) bukaZoomGambarDnc(normalisasiUrlGambarSoal(opsi.gambar));
       });
     });
   };
