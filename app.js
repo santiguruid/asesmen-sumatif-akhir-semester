@@ -4280,11 +4280,11 @@ function bersihkanTandaBenarOpsi(teksOpsi) {
   return { isi, adaTanda };
 }
 
-function pecahOpsiInlineDariTeks(teksBaris, kodeSudahAda = []) {
+function pecahOpsiInlineDariTeks(teksBaris, kodeSudahAda = [], imgMap = null) {
   const str = String(teksBaris || '');
   if (!str.trim()) return null;
 
-  const regex = /(?:^|[\s\t\.\?\!\,\:\;])(?:\*\s*)?(?:\(([A-Ea-e])\)|([A-Ea-e])[\.\)])(?:\s+|(?=\d))/g;
+  const regex = /(?:^|[\s\t\.\?\!\,\:\;])(?:\*\s*)?(?:\(([A-Ea-e])\)|([A-Ea-e])[\.\)])(?:\s+|(?=\d)|(?=\[\[DNC_IMG_)|(?=$))/g;
   const kandidat = [];
   let m;
   while ((m = regex.exec(str)) !== null) {
@@ -4324,30 +4324,69 @@ function pecahOpsiInlineDariTeks(teksBaris, kodeSudahAda = []) {
   }
   if (!rantaiTerpilih) return null;
 
-  const teksSebelum = str.slice(0, rantaiTerpilih[0].start).trim();
+  let teksSebelum = str.slice(0, rantaiTerpilih[0].start).trim();
+  let gambarSebelum = '';
+  if (imgMap && /\[\[DNC_IMG_(\d+)\]\]/.test(teksSebelum)) {
+    teksSebelum = teksSebelum.replace(/\[\[DNC_IMG_(\d+)\]\]/g, (_, idxStr) => {
+      const src = imgMap[Number(idxStr)] || '';
+      if (src && !gambarSebelum) gambarSebelum = src;
+      return ' ';
+    }).replace(/\s{2,}/g, ' ').trim();
+  }
+
   const opsi = [];
   const kunciDariTanda = [];
   for (let i = 0; i < rantaiTerpilih.length; i++) {
     const akhir = i + 1 < rantaiTerpilih.length ? rantaiTerpilih[i + 1].start : str.length;
     const mentah = str.slice(rantaiTerpilih[i].isiMulai, akhir).trim();
-    const { isi, adaTanda } = bersihkanTandaBenarOpsi(mentah);
-    if (isi) {
-      opsi.push({ kode: rantaiTerpilih[i].kode, teks: isi });
+    const { isi: isiMentah, adaTanda } = bersihkanTandaBenarOpsi(mentah);
+    let isiBersih = isiMentah;
+    let gambarOpsi = '';
+    if (imgMap && /\[\[DNC_IMG_(\d+)\]\]/.test(isiBersih)) {
+      isiBersih = isiBersih.replace(/\[\[DNC_IMG_(\d+)\]\]/g, (_, idxStr) => {
+        const src = imgMap[Number(idxStr)] || '';
+        if (src && !gambarOpsi) gambarOpsi = src;
+        return ' ';
+      }).replace(/\s{2,}/g, ' ').trim();
+    }
+    const eksLink = ekstrakLinkGambarDariTeks(isiBersih);
+    if (eksLink.urlGambar) {
+      isiBersih = eksLink.teksBersih;
+      if (!gambarOpsi) gambarOpsi = eksLink.urlGambar;
+    }
+    if (isiBersih || gambarOpsi) {
+      opsi.push({
+        kode: rantaiTerpilih[i].kode,
+        teks: isiBersih,
+        gambar: normalisasiUrlGambarSoal(gambarOpsi)
+      });
       if (adaTanda || rantaiTerpilih[i].bintangAwal) kunciDariTanda.push(rantaiTerpilih[i].kode);
     }
   }
   if (opsi.length < 2) return null;
-  return { teksSebelum, opsi, kunciDariTanda };
+  return { teksSebelum, gambarSebelum, opsi, kunciDariTanda };
 }
 
 function ekstrakBarisDariElemenHtml(el) {
   const klon = el.cloneNode(true);
   klon.querySelectorAll('ol, ul').forEach(sub => sub.remove());
-  let imgSrc = klon.querySelector('img')?.getAttribute('src') || '';
-  let imgAsli = imgSrc;
-  let labelGambar = '';
 
-  if (!imgSrc) {
+  const daftarImg = [];
+  klon.querySelectorAll('img').forEach(imgEl => {
+    const src = (imgEl.getAttribute('src') || '').trim();
+    if (src) {
+      const idx = daftarImg.length;
+      daftarImg.push(src);
+      imgEl.replaceWith(` [[DNC_IMG_${idx}]] `);
+    } else {
+      imgEl.remove();
+    }
+  });
+
+  let linkImgAsli = '';
+  let linkImgSrc = '';
+  let labelGambar = '';
+  if (!daftarImg.length) {
     const tautan = [...klon.querySelectorAll('a[href]')];
     const cocokLink = tautan.find(a => {
       const href = (a.getAttribute('href') || '').trim();
@@ -4355,35 +4394,88 @@ function ekstrakBarisDariElemenHtml(el) {
       return adalahUrlGambarPotensial(href) || /(?:gambar|ilustrasi|foto|image|sumber)/i.test(a.textContent || '');
     });
     if (cocokLink) {
-      imgAsli = (cocokLink.getAttribute('href') || '').trim();
-      imgSrc = normalisasiUrlGambarSoal(imgAsli);
+      linkImgAsli = (cocokLink.getAttribute('href') || '').trim();
+      linkImgSrc = normalisasiUrlGambarSoal(linkImgAsli);
       labelGambar = (cocokLink.textContent || '').trim();
-      if (labelGambar === imgAsli || /^(?:https?:\/\/|link\s+gambar|sumber\s+gambar|gambar)/i.test(labelGambar)) {
+      if (labelGambar === linkImgAsli || /^(?:https?:\/\/|link\s+gambar|sumber\s+gambar|gambar)/i.test(labelGambar)) {
         cocokLink.remove();
       }
     }
   }
 
   klon.querySelectorAll('br').forEach(br => br.replaceWith('\n'));
+  const teksTanpaTokenTotal = (klon.textContent || '').replace(/\[\[DNC_IMG_\d+\]\]/g, '').trim();
   const seluruhTebal = Boolean(klon.querySelector('strong, b, u, mark')) &&
-    (klon.textContent || '').trim().length > 0 &&
-    (klon.textContent || '').trim().length < 140;
+    teksTanpaTokenTotal.length > 0 &&
+    teksTanpaTokenTotal.length < 140;
 
   const potongan = (klon.textContent || '')
     .split('\n')
     .map(b => b.replace(/[\t\u00A0]+/g, ' ').replace(/\s{2,}/g, ' ').trim())
     .filter(Boolean);
 
-  if (!potongan.length && imgSrc) {
-    return [{ teks: '', img: imgSrc, imgAsli, labelGambar, bold: false }];
+  if (!potongan.length) {
+    if (daftarImg.length) {
+      return daftarImg.map(src => ({ teks: '', img: src, imgAsli: src, labelGambar: '', bold: false }));
+    }
+    if (linkImgSrc) {
+      return [{ teks: '', img: linkImgSrc, imgAsli: linkImgAsli, labelGambar, bold: false }];
+    }
+    return [];
   }
-  return potongan.map((t, idx) => ({
-    teks: t,
-    img: idx === 0 ? imgSrc : '',
-    imgAsli: idx === 0 ? imgAsli : '',
-    labelGambar: idx === 0 ? labelGambar : '',
-    bold: seluruhTebal
-  }));
+
+  const hasil = [];
+  potongan.forEach((t, idxLine) => {
+    const tokenMatches = [...t.matchAll(/\[\[DNC_IMG_(\d+)\]\]/g)];
+    if (!tokenMatches.length) {
+      hasil.push({
+        teks: t,
+        img: idxLine === 0 ? linkImgSrc : '',
+        imgAsli: idxLine === 0 ? linkImgAsli : '',
+        labelGambar: idxLine === 0 ? labelGambar : '',
+        bold: seluruhTebal
+      });
+      return;
+    }
+
+    const tanpaToken = t.replace(/\[\[DNC_IMG_\d+\]\]/g, '').replace(/\s{2,}/g, ' ').trim();
+    if (!tanpaToken) {
+      tokenMatches.forEach(mm => {
+        const src = daftarImg[Number(mm[1])] || '';
+        if (src) hasil.push({ teks: '', img: src, imgAsli: src, labelGambar: '', bold: false });
+      });
+      return;
+    }
+
+    if (tokenMatches.length >= 2 && pecahOpsiInlineDariTeks(t, [], daftarImg)) {
+      hasil.push({
+        teks: t,
+        img: '',
+        imgAsli: '',
+        labelGambar: '',
+        bold: seluruhTebal,
+        imgMap: daftarImg
+      });
+      return;
+    }
+
+    const firstSrc = daftarImg[Number(tokenMatches[0][1])] || '';
+    hasil.push({
+      teks: tanpaToken,
+      img: firstSrc,
+      imgAsli: firstSrc,
+      labelGambar: '',
+      bold: seluruhTebal
+    });
+    for (let k = 1; k < tokenMatches.length; k++) {
+      const extraSrc = daftarImg[Number(tokenMatches[k][1])] || '';
+      if (extraSrc) {
+        hasil.push({ teks: '', img: extraSrc, imgAsli: extraSrc, labelGambar: '', bold: false });
+      }
+    }
+  });
+
+  return hasil;
 }
 
 function ubahHtmlWordKeBarisTerstruktur(htmlStr) {
