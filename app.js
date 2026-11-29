@@ -5021,9 +5021,14 @@ function ekstrakSoalPintarDariSumber({ baris, tabel }, kodeMapelPrefix) {
 
   const sisipkanOpsiKeAktif = (opsiList, kunciTanda = [], boldFlag = false) => {
     opsiList.forEach(o => {
+      const gbr = normalisasiUrlGambarSoal(o.gambar || '');
       const ada = aktif.opsiJawaban.find(x => x.kode === o.kode);
-      if (ada) ada.teks = o.teks;
-      else aktif.opsiJawaban.push({ kode: o.kode, teks: o.teks });
+      if (ada) {
+        if (o.teks) ada.teks = o.teks;
+        if (gbr && !ada.gambar) ada.gambar = gbr;
+      } else {
+        aktif.opsiJawaban.push({ kode: o.kode, teks: o.teks || '', gambar: gbr });
+      }
       if (boldFlag && !aktif.opsiTebal.includes(o.kode)) aktif.opsiTebal.push(o.kode);
     });
     kunciTanda.forEach(k => {
@@ -5047,6 +5052,7 @@ function ekstrakSoalPintarDariSumber({ baris, tabel }, kodeMapelPrefix) {
     if (aktif.urlGambar) {
       aktif.urlGambar = normalisasiUrlGambarSoal(aktif.urlGambar);
     }
+    aktif.opsiJawaban = (aktif.opsiJawaban || []).filter(o => (o.teks && o.teks.trim()) || o.gambar);
     aktif.statusMuatGambar = 'belum';
     aktif.gambarTerverifikasi = false;
 
@@ -5073,14 +5079,26 @@ function ekstrakSoalPintarDariSumber({ baris, tabel }, kodeMapelPrefix) {
     const imgSrc = item.img ? normalisasiUrlGambarSoal(item.img) : '';
     const imgAsli = item.imgAsli || item.img || '';
     const labelGbr = item.labelGambar || '';
+    const imgMap = Array.isArray(item.imgMap) ? item.imgMap : null;
     const isBold = Boolean(item.bold);
 
     if (!txt && imgSrc) {
-      if (aktif && !aktif.urlGambar) {
-        aktif.urlGambar = imgSrc;
-        aktif.urlGambarAsli = imgAsli;
-        aktif.labelGambar = labelGbr;
-      } else if (!aktif) {
+      if (aktif) {
+        if (aktif.opsiJawaban.length > 0) {
+          const opsiTerakhir = aktif.opsiJawaban[aktif.opsiJawaban.length - 1];
+          if (!opsiTerakhir.gambar) {
+            opsiTerakhir.gambar = imgSrc;
+          } else if (!aktif.urlGambar) {
+            aktif.urlGambar = imgSrc;
+            aktif.urlGambarAsli = imgAsli;
+            aktif.labelGambar = labelGbr;
+          }
+        } else if (!aktif.urlGambar) {
+          aktif.urlGambar = imgSrc;
+          aktif.urlGambarAsli = imgAsli;
+          aktif.labelGambar = labelGbr;
+        }
+      } else {
         pendingGambar = { img: imgSrc, imgAsli, labelGbr };
       }
       return;
@@ -5125,9 +5143,9 @@ function ekstrakSoalPintarDariSumber({ baris, tabel }, kodeMapelPrefix) {
     }
 
     const mNomor = txt.match(/^(?:no\.?\s*)?(\d+)\s*[\.\)]\s*(.+)$/i);
-    const mOpsiTunggal = txt.match(/^(?:\*\s*)?(?:\(([A-Ea-e])\)|([A-Ea-e])[\.\)])\s*(.+)$/);
+    const mOpsiTunggal = txt.match(/^(?:\*\s*)?(?:\(([A-Ea-e])\)|([A-Ea-e])[\.\)])(?:\s+(.+)|$)/);
     const kodeSudahAda = aktif ? aktif.opsiJawaban.map(o => o.kode) : [];
-    const opsiInline = pecahOpsiInlineDariTeks(txt, kodeSudahAda);
+    const opsiInline = pecahOpsiInlineDariTeks(txt, kodeSudahAda, imgMap);
     const mKunci = txt.match(/^(?:kunci\s+jawaban|kunci|jawaban\s+benar|jawaban|kj)\s*[:=\-]\s*(.+)$/i);
     const mTipe = txt.match(/^(?:tipe\s+soal|jenis\s+soal|bentuk\s+soal|tipe|jenis)\s*[:=\-]\s*(.+)$/i);
     const mBobot = txt.match(/^(?:bobot\s+nilai|bobot|skor\s+maks(?:imal)?|skor|poin|nilai)\s*[:=\-]\s*(\d+(?:[\.,]\d+)?)/i);
@@ -5175,21 +5193,22 @@ function ekstrakSoalPintarDariSumber({ baris, tabel }, kodeMapelPrefix) {
         bobotNilai: skorDiSoal || 0
       };
 
-      const pecahLangsung = pecahOpsiInlineDariTeks(aktif.pertanyaan, []);
+      const pecahLangsung = pecahOpsiInlineDariTeks(aktif.pertanyaan, [], imgMap);
       if (pecahLangsung && pecahLangsung.opsi.length >= 2) {
         aktif.pertanyaan = pecahLangsung.teksSebelum || aktif.pertanyaan;
+        if (pecahLangsung.gambarSebelum && !aktif.urlGambar) {
+          aktif.urlGambar = normalisasiUrlGambarSoal(pecahLangsung.gambarSebelum);
+        }
         sisipkanOpsiKeAktif(pecahLangsung.opsi, pecahLangsung.kunciDariTanda, false);
       }
     } else if (aktif) {
-      if (imgSrc && !aktif.urlGambar) {
-        aktif.urlGambar = imgSrc;
-        aktif.urlGambarAsli = imgAsli;
-        aktif.labelGambar = labelGbr;
-      }
       if (mGambarBaris || adalahLinkGambarSaja) {
         const rawLink = (mGambarBaris ? mGambarBaris[1] : txt).replace(/[.,;)\]]+$/, '');
-        if (!aktif.urlGambar) {
-          aktif.urlGambar = normalisasiUrlGambarSoal(rawLink);
+        const normLink = normalisasiUrlGambarSoal(rawLink);
+        if (aktif.opsiJawaban.length > 0 && !aktif.opsiJawaban[aktif.opsiJawaban.length - 1].gambar) {
+          aktif.opsiJawaban[aktif.opsiJawaban.length - 1].gambar = normLink;
+        } else if (!aktif.urlGambar) {
+          aktif.urlGambar = normLink;
           aktif.urlGambarAsli = rawLink;
         }
       } else if (mKunci) {
@@ -5210,16 +5229,45 @@ function ekstrakSoalPintarDariSumber({ baris, tabel }, kodeMapelPrefix) {
         if (opsiInline.teksSebelum && !aktif.opsiJawaban.length) {
           aktif.pertanyaan += `\n${opsiInline.teksSebelum}`;
         }
+        if (opsiInline.gambarSebelum && !aktif.urlGambar) {
+          aktif.urlGambar = normalisasiUrlGambarSoal(opsiInline.gambarSebelum);
+        } else if (imgSrc && opsiInline.opsi.length && !opsiInline.opsi[0].gambar && !opsiInline.teksSebelum) {
+          opsiInline.opsi[0].gambar = imgSrc;
+        } else if (imgSrc && !aktif.urlGambar) {
+          aktif.urlGambar = imgSrc;
+          aktif.urlGambarAsli = imgAsli;
+          aktif.labelGambar = labelGbr;
+        }
         sisipkanOpsiKeAktif(opsiInline.opsi, opsiInline.kunciDariTanda, false);
       } else if (mOpsiTunggal) {
         const kode = (mOpsiTunggal[1] || mOpsiTunggal[2]).toUpperCase();
         const bintangAwal = /^\*/.test(txt);
-        const { isi, adaTanda } = bersihkanTandaBenarOpsi(mOpsiTunggal[3]);
-        sisipkanOpsiKeAktif([{ kode, teks: isi }], (bintangAwal || adaTanda) ? [kode] : [], isBold);
+        const { isi: isiAwal, adaTanda } = bersihkanTandaBenarOpsi(mOpsiTunggal[3] || '');
+        let teksOpsi = isiAwal;
+        let gbrOpsi = imgSrc;
+        const eksOpsi = ekstrakLinkGambarDariTeks(teksOpsi);
+        if (eksOpsi.urlGambar) {
+          teksOpsi = eksOpsi.teksBersih;
+          if (!gbrOpsi) gbrOpsi = eksOpsi.urlGambar;
+        }
+        sisipkanOpsiKeAktif([{ kode, teks: teksOpsi, gambar: gbrOpsi }], (bintangAwal || adaTanda) ? [kode] : [], isBold);
       } else if (!aktif.opsiJawaban.length && !aktif.kunciJawaban) {
+        if (imgSrc && !aktif.urlGambar) {
+          aktif.urlGambar = imgSrc;
+          aktif.urlGambarAsli = imgAsli;
+          aktif.labelGambar = labelGbr;
+        }
         aktif.pertanyaan += `\n${txt}`;
       } else if (aktif.opsiJawaban.length && !aktif.kunciJawaban) {
-        aktif.opsiJawaban[aktif.opsiJawaban.length - 1].teks += ` ${txt}`;
+        const opsiAkhir = aktif.opsiJawaban[aktif.opsiJawaban.length - 1];
+        let tambahanTeks = txt;
+        const eksLanjut = ekstrakLinkGambarDariTeks(tambahanTeks);
+        if (eksLanjut.urlGambar) {
+          tambahanTeks = eksLanjut.teksBersih;
+          if (!opsiAkhir.gambar) opsiAkhir.gambar = eksLanjut.urlGambar;
+        }
+        if (imgSrc && !opsiAkhir.gambar) opsiAkhir.gambar = imgSrc;
+        if (tambahanTeks) opsiAkhir.teks = opsiAkhir.teks ? `${opsiAkhir.teks} ${tambahanTeks}` : tambahanTeks;
       }
     }
   });
