@@ -2672,8 +2672,17 @@ body.dnc-mode-lockdown-siswa textarea {
     padding: 0 10px;
   }
 
-  .dnc-gbr-aksi-row .dnc-tombol {
+  .dnc-gbr-aksi-row .dnc-tombol,
+  .dnc-opsi-form-gbr-wrap .dnc-tombol {
     flex: 1;
+  }
+
+  .dnc-opsi-edit-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dnc-opsi-gambar {
+    max-height: 140px;
   }
 
   .dnc-toast-container {
