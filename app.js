@@ -3387,7 +3387,8 @@ function bukaFormSoal(item = null) {
             ${['A', 'B', 'C', 'D', 'E'].map(k => `
               <div class="dnc-form-grup ${k === 'E' ? 'dnc-form-full' : ''}">
                 <label class="dnc-label" for="f-opsi-${k}">Opsi ${k} ${k === 'E' ? '(Opsional)' : '*'}</label>
-                <input id="f-opsi-${k}" class="dnc-input" type="text" value="${esc(opsi[k])}" placeholder="Teks pilihan ${k}">
+                <input id="f-opsi-${k}" class="dnc-input" type="text" value="${esc(opsi[k])}" placeholder="Teks pilihan ${k} (atau unggah gambar opsi di bawah)">
+                <div id="wadah-gbr-opsi-${k}" class="dnc-opsi-form-gbr-wrap"></div>
               </div>`).join('')}
           </div>
         </div>
