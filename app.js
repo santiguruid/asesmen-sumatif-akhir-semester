@@ -4478,6 +4478,118 @@ function ekstrakBarisDariElemenHtml(el) {
   return hasil;
 }
 
+function ekstrakBarisOpsiDariTabelInline(rows) {
+  if (!rows || !rows.length || rows.length > 10) return null;
+  const headerRow = (rows[0] || []).map(c => teks(c.teks));
+  const adalahTabelHeaderKhusus = headerRow.some(h =>
+    h.includes('pertanyaan') || h.includes('butir soal') || h === 'soal' ||
+    h.includes('kunci') || h.includes('jawaban') || h === 'kj' ||
+    h === 'no' || h === 'no.' || h.includes('nomor')
+  );
+  if (adalahTabelHeaderKhusus) return null;
+
+  const parseLabelMurni = str => {
+    const m = String(str || '').trim().match(/^(\*\s*)?(?:\(([A-Ea-e])\)|([A-Ea-e])[\.\)]?)$/);
+    if (!m) return null;
+    return { kode: (m[2] || m[3]).toUpperCase(), bintang: Boolean(m[1]) };
+  };
+
+  const parseSelOpsi = sel => {
+    const raw = String(sel?.teks || '').trim();
+    const m = raw.match(/^(\*\s*)?(?:\(([A-Ea-e])\)|([A-Ea-e])[\.\)])(?:\s+([\s\S]*)|$)/);
+    if (!m) return null;
+    const isi = String(m[4] || '').replace(/\s+/g, ' ').trim();
+    if (!isi && !sel?.img) return null;
+    return {
+      kode: (m[2] || m[3]).toUpperCase(),
+      bintang: Boolean(m[1]),
+      teks: isi,
+      img: sel?.img || '',
+      bold: Boolean(sel?.bold)
+    };
+  };
+
+  const barisHasil = [];
+  const kodeKetemu = new Set();
+
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r] || [];
+    const selBerisi = row.filter(c => c.teks || c.img);
+    if (!selBerisi.length) continue;
+
+    // Pola bertingkat: baris label (A | B | C | D) diikuti baris isi/gambar di bawahnya
+    const semuaLabelMurni = selBerisi.length >= 2 &&
+      selBerisi.every(c => !c.img && Boolean(parseLabelMurni(c.teks)));
+    if (semuaLabelMurni && r + 1 < rows.length) {
+      const nextRow = rows[r + 1] || [];
+      let cocokPasangan = 0;
+      for (let c = 0; c < row.length; c++) {
+        const lbl = !row[c]?.img ? parseLabelMurni(row[c]?.teks) : null;
+        const isiCell = nextRow[c];
+        if (lbl && isiCell && (isiCell.teks || isiCell.img)) {
+          const prefix = lbl.bintang ? '*' : '';
+          barisHasil.push({
+            teks: `${prefix}${lbl.kode}. ${isiCell.teks}`.trim(),
+            img: isiCell.img || '',
+            imgAsli: isiCell.img || '',
+            labelGambar: '',
+            bold: Boolean(isiCell.bold || row[c]?.bold)
+          });
+          kodeKetemu.add(lbl.kode);
+          cocokPasangan++;
+        }
+      }
+      if (cocokPasangan >= 2) {
+        r++;
+        continue;
+      }
+    }
+
+    // Pola sel berpasangan (A. | gambar) atau sel menyatu (A. teks/gambar)
+    for (let c = 0; c < row.length; c++) {
+      const cell = row[c];
+      if (!cell || (!cell.teks && !cell.img)) continue;
+
+      const lblMurni = !cell.img ? parseLabelMurni(cell.teks) : null;
+      const nextCell = c + 1 < row.length ? row[c + 1] : null;
+      const nextBukanLabel = nextCell && (nextCell.teks || nextCell.img) && !(!nextCell.img && parseLabelMurni(nextCell.teks));
+
+      if (lblMurni && nextBukanLabel) {
+        const prefix = lblMurni.bintang ? '*' : '';
+        barisHasil.push({
+          teks: `${prefix}${lblMurni.kode}. ${nextCell.teks}`.trim(),
+          img: nextCell.img || '',
+          imgAsli: nextCell.img || '',
+          labelGambar: '',
+          bold: Boolean(nextCell.bold || cell.bold)
+        });
+        kodeKetemu.add(lblMurni.kode);
+        c++;
+        continue;
+      }
+
+      const selLengkap = parseSelOpsi(cell);
+      if (selLengkap) {
+        const prefix = selLengkap.bintang ? '*' : '';
+        barisHasil.push({
+          teks: `${prefix}${selLengkap.kode}. ${selLengkap.teks}`.trim(),
+          img: selLengkap.img || '',
+          imgAsli: selLengkap.img || '',
+          labelGambar: '',
+          bold: selLengkap.bold
+        });
+        kodeKetemu.add(selLengkap.kode);
+      }
+    }
+  }
+
+  const validOpsiTabel = kodeKetemu.size >= 2 && (
+    (kodeKetemu.has('A') && kodeKetemu.has('B')) ||
+    (kodeKetemu.has('C') && kodeKetemu.has('D'))
+  );
+  return validOpsiTabel ? barisHasil : null;
+}
+
 function ubahHtmlWordKeBarisTerstruktur(htmlStr) {
   const doc = new DOMParser().parseFromString(htmlStr, 'text/html');
   const hasilBaris = [];
@@ -4497,7 +4609,18 @@ function ubahHtmlWordKeBarisTerstruktur(htmlStr) {
       barisLi.forEach((b, idxB) => {
         const txt = b.teks;
         if (!txt && b.img) {
-          hasilBaris.push(b);
+          if (idxB === 0 && isHuruf && idxHuruf < hurufOpsi.length) {
+            hasilBaris.push({
+              teks: `${hurufOpsi[idxHuruf]}.`,
+              img: b.img,
+              imgAsli: b.imgAsli || '',
+              labelGambar: b.labelGambar || '',
+              bold: b.bold
+            });
+            idxHuruf++;
+          } else {
+            hasilBaris.push(b);
+          }
           return;
         }
         if (idxB > 0) {
@@ -4505,15 +4628,29 @@ function ubahHtmlWordKeBarisTerstruktur(htmlStr) {
           return;
         }
         const sudahBernomor = /^\d+[\.\)]\s/.test(txt);
-        const sudahBerhuruf = /^(?:\([A-Ea-e]\)|[A-Ea-e][\.\)])\s/.test(txt);
+        const sudahBerhuruf = /^(?:\([A-Ea-e]\)|[A-Ea-e][\.\)])(?:\s|$)/.test(txt);
         const adalahMeta = /^(?:kunci|jawaban|kj|tipe|jenis|bobot|skor|nilai|kode)/i.test(txt);
         if (sudahBernomor || sudahBerhuruf || adalahMeta) {
           hasilBaris.push(b);
         } else if (isHuruf && idxHuruf < hurufOpsi.length) {
-          hasilBaris.push({ teks: `${hurufOpsi[idxHuruf]}. ${txt}`, img: b.img, imgAsli: b.imgAsli || '', labelGambar: b.labelGambar || '', bold: b.bold });
+          hasilBaris.push({
+            teks: `${hurufOpsi[idxHuruf]}. ${txt}`,
+            img: b.img,
+            imgAsli: b.imgAsli || '',
+            labelGambar: b.labelGambar || '',
+            bold: b.bold,
+            imgMap: b.imgMap
+          });
           idxHuruf++;
         } else {
-          hasilBaris.push({ teks: `${nomor}. ${txt}`, img: b.img, imgAsli: b.imgAsli || '', labelGambar: b.labelGambar || '', bold: b.bold });
+          hasilBaris.push({
+            teks: `${nomor}. ${txt}`,
+            img: b.img,
+            imgAsli: b.imgAsli || '',
+            labelGambar: b.labelGambar || '',
+            bold: b.bold,
+            imgMap: b.imgMap
+          });
           nomor++;
         }
       });
@@ -4533,9 +4670,11 @@ function ubahHtmlWordKeBarisTerstruktur(htmlStr) {
         [...tr.querySelectorAll('th,td')].map(td => {
           const klon = td.cloneNode(true);
           klon.querySelectorAll('br').forEach(br => br.replaceWith('\n'));
+          const imgList = [...td.querySelectorAll('img')].map(im => im.getAttribute('src') || '').filter(Boolean);
           return {
             teks: (klon.textContent || '').replace(/[\t\u00A0]+/g, ' ').trim(),
-            img: td.querySelector('img')?.getAttribute('src') || '',
+            img: imgList[0] || '',
+            imgs: imgList,
             bold: Boolean(td.querySelector('strong, b, u'))
           };
         })
@@ -4543,9 +4682,9 @@ function ubahHtmlWordKeBarisTerstruktur(htmlStr) {
 
       const semuaSel = rows.flat();
       const semuaTeks = semuaSel.map(c => c.teks).filter(Boolean);
-      const gambarDalamTabel = semuaSel.map(c => c.img).filter(Boolean);
+      const gambarDalamTabel = semuaSel.flatMap(c => c.imgs || (c.img ? [c.img] : [])).filter(Boolean);
 
-      // 1. Jika tabel hanya berisi gambar (tanpa teks), sisipkan langsung di posisi soal
+      // 1. Jika tabel hanya berisi gambar (tanpa teks), sisipkan langsung di posisi soal/opsi
       if (!semuaTeks.length && gambarDalamTabel.length) {
         gambarDalamTabel.forEach(src => hasilBaris.push({ teks: '', img: src, imgAsli: src, labelGambar: '', bold: false }));
         return;
@@ -4571,6 +4710,13 @@ function ubahHtmlWordKeBarisTerstruktur(htmlStr) {
             });
           }
         }
+        return;
+      }
+
+      // 3. Jika tabel merupakan tata letak opsi PG / PG Kompleks (2x2, 1x4, atau pasangan kolom A-E)
+      const opsiInlineTabel = ekstrakBarisOpsiDariTabelInline(rows);
+      if (opsiInlineTabel && opsiInlineTabel.length) {
+        hasilBaris.push(...opsiInlineTabel);
         return;
       }
 
