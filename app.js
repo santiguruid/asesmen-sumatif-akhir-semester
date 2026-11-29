@@ -6512,9 +6512,8 @@ function renderBankSoalBimbel() {
     <div class="dnc-kartu" style="grid-column:1/-1">
       <div class="dnc-bimbel-filter-bar" style="margin-bottom:8px">
         <select id="bmb-filter-kat" class="dnc-select dnc-select-filter" aria-label="Filter Kategori Bank Soal">
-          <option value="">Semua Kategori (ASAS &amp; TKA)</option>
-          <option value="ASAS" ${filterKategoriBimbelM5 === 'ASAS' ? 'selected' : ''}>Kategori ASAS</option>
-          <option value="TKA" ${filterKategoriBimbelM5 === 'TKA' ? 'selected' : ''}>Kategori TKA</option>
+          <option value="">Semua Kategori (${KATEGORI_SOAL_LIST.join(', ')})</option>
+          ${KATEGORI_SOAL_LIST.map(k => `<option value="${esc(k)}" ${filterKategoriBimbelM5 === k ? 'selected' : ''}>Kategori ${esc(k)}</option>`).join('')}
         </select>
         <select id="bmb-filter-mapel" class="dnc-select dnc-select-filter" aria-label="Filter Mapel Bank Soal">
           <option value="">Semua Mapel</option>
@@ -6544,7 +6543,7 @@ function renderBankSoalBimbel() {
       const judulKat = `
         <div class="dnc-subbagian-judul" style="grid-column:1/-1;margin-top:6px">
           <span>Paket Bank Soal Kategori ${esc(kat)}</span>
-          <span class="dnc-badge ${kat === 'TKA' ? 'dnc-badge-tka' : 'dnc-badge-asas'}">${daftarKat.length} paket</span>
+          <span class="dnc-badge ${kelasBadgeKategoriSoal(kat)}">${daftarKat.length} paket</span>
         </div>`;
 
       const kartuKat = daftarKat.map(({ paket: p, hasil, statusRiwayat }) => {
