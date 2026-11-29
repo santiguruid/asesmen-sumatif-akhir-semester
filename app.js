@@ -3273,6 +3273,33 @@ function opsiMapToObj(list) {
   return map;
 }
 
+function opsiGambarMapToObj(list) {
+  const map = { A: '', B: '', C: '', D: '', E: '' };
+  (list || []).forEach(o => {
+    if (o && o.kode && o.gambar) map[o.kode.toUpperCase()] = normalisasiUrlGambarSoal(o.gambar);
+  });
+  return map;
+}
+
+async function siapkanOpsiJawabanSimpan(opsiList) {
+  const hasil = [];
+  for (const o of (opsiList || [])) {
+    if (!o || !o.kode) continue;
+    const teksOpsi = String(o.teks || '').trim();
+    let gambarOpsi = normalisasiUrlGambarSoal(o.gambar || '');
+    if (gambarOpsi.startsWith('data:image/') && gambarOpsi.length > 90000) {
+      const ringan = await kompresDataGambar(gambarOpsi, 540, 0.72);
+      if (ringan) gambarOpsi = ringan;
+    }
+    if (!teksOpsi && !gambarOpsi) continue;
+    hasil.push(gambarOpsi
+      ? { kode: o.kode.toUpperCase(), teks: teksOpsi, gambar: gambarOpsi }
+      : { kode: o.kode.toUpperCase(), teks: teksOpsi });
+  }
+  hasil.sort((a, b) => a.kode.localeCompare(b.kode));
+  return hasil;
+}
+
 function adalahTipeBeropsi(tipe) {
   return tipe === 'Pilihan Ganda' || tipe === 'Pilihan Ganda Kompleks';
 }
