@@ -3741,11 +3741,17 @@ function bukaPratinjauSoal(id) {
 
   let opsiHtml = '';
   if (adalahTipeBeropsi(s.tipeSoal)) {
-    opsiHtml = `<div class="dnc-opsi-list dnc-mt-12">${(s.opsiJawaban || []).map(o => `
+    opsiHtml = `<div class="dnc-opsi-list dnc-mt-12">${(s.opsiJawaban || []).map(o => {
+      const gbrOpsi = normalisasiUrlGambarSoal(o.gambar || '');
+      return `
       <div class="dnc-opsi-item ${kunciSet.has(o.kode) ? 'terpilih' : ''}">
         <span class="dnc-opsi-kode">${esc(o.kode)}</span>
-        <span>${esc(o.teks)}</span>
-      </div>`).join('')}</div>`;
+        <div class="dnc-opsi-konten">
+          ${o.teks ? `<span>${esc(o.teks)}</span>` : ''}
+          ${gbrOpsi ? `<img src="${esc(gbrOpsi)}" alt="Gambar opsi ${esc(o.kode)}" class="dnc-opsi-gambar" data-pratinjau-opsi-zoom="${esc(o.kode)}" title="Klik untuk perbesar gambar opsi">` : ''}
+        </div>
+      </div>`;
+    }).join('')}</div>`;
   } else if (s.tipeSoal === 'Benar/Salah') {
     const daftarBs = parseKunciBenarSalah(s.kunciJawaban);
     opsiHtml = `
@@ -3784,8 +3790,11 @@ function bukaPratinjauSoal(id) {
         <div class="dnc-soal-teks">${esc(s.pertanyaan)}</div>
         ${opsiHtml}
       </div>`,
-    onMount: () => {
+    onMount: fields => {
       document.getElementById('dnc-img-pratinjau-zoom')?.addEventListener('click', () => bukaZoomGambarDnc(urlImg));
+      fields.querySelectorAll('[data-pratinjau-opsi-zoom]').forEach(img => {
+        img.addEventListener('click', () => bukaZoomGambarDnc(img.getAttribute('src')));
+      });
     }
   });
 }
