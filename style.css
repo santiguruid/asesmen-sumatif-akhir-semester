@@ -1972,7 +1972,7 @@ body.dnc-mode-lockdown-siswa textarea {
   color: var(--text-muted);
 }
 
-/* --- Badge Kategori Soal (ASAS & TKA) --- */
+/* --- Badge Kategori Soal (ASAS, TKA, PR, Ulangan Harian) --- */
 .dnc-badge-asas {
   background: #EFF6FF;
   color: #1D4ED8;
@@ -1983,6 +1983,75 @@ body.dnc-mode-lockdown-siswa textarea {
   background: #F0FDFA;
   color: #0F766E;
   border: 1px solid #99F6E4;
+}
+
+.dnc-badge-pr {
+  background: #FFFBEB;
+  color: #B45309;
+  border: 1px solid #FDE68A;
+}
+
+.dnc-badge-uh {
+  background: #F5F3FF;
+  color: #6D28D9;
+  border: 1px solid #DDD6FE;
+}
+
+/* --- Gambar pada Opsi Jawaban PG & PG Kompleks --- */
+.dnc-opsi-konten {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dnc-opsi-gambar {
+  max-width: 100%;
+  max-height: 170px;
+  width: auto;
+  object-fit: contain;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: #FFFFFF;
+  display: block;
+  cursor: zoom-in;
+}
+
+.dnc-opsi-edit-kartu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #F8FAFC;
+}
+
+.dnc-opsi-edit-gbr-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-left: 26px;
+}
+
+.dnc-opsi-edit-thumb {
+  max-width: 96px;
+  max-height: 54px;
+  object-fit: contain;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: #FFFFFF;
+  cursor: zoom-in;
+}
+
+.dnc-opsi-form-gbr-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
 }
 
 /* --- Panel Pratinjau & Cek Kesesuaian Gambar Soal --- */
