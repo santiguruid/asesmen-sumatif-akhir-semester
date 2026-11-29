@@ -4765,8 +4765,18 @@ function ekstraksiSoalDariTabel(rows, kodeMapelPrefix, cap) {
       let opsiJawaban = [];
       ['a', 'b', 'c', 'd', 'e'].forEach(hrf => {
         const io = header.findIndex(h => h === hrf || h === `opsi ${hrf}` || h === `pilihan ${hrf}` || h === `opsi_${hrf}` || h === `opsi${hrf}` || h === `jawaban ${hrf}`);
-        const v = ambil(io);
-        if (v) opsiJawaban.push({ kode: hrf.toUpperCase(), teks: v });
+        const ig = header.findIndex(h => h === `gambar ${hrf}` || h === `gambar_${hrf}` || h === `gambar${hrf}` || h === `gambar opsi ${hrf}` || h === `url gambar ${hrf}` || h === `img ${hrf}`);
+        let teksOpsi = ambil(io);
+        let gambarOpsi = (ig >= 0 ? (ambil(ig) || sel[ig]?.img || '') : '') || (io >= 0 ? (sel[io]?.img || '') : '');
+        const eksOpsi = ekstrakLinkGambarDariTeks(teksOpsi);
+        if (eksOpsi.urlGambar) {
+          teksOpsi = eksOpsi.teksBersih;
+          if (!gambarOpsi) gambarOpsi = eksOpsi.urlGambar;
+        }
+        const gambarNorm = normalisasiUrlGambarSoal(gambarOpsi);
+        if (teksOpsi || gambarNorm) {
+          opsiJawaban.push({ kode: hrf.toUpperCase(), teks: teksOpsi, gambar: gambarNorm });
+        }
       });
       let kunciRaw = ambil(idxKunci);
       if (!opsiJawaban.length) {
