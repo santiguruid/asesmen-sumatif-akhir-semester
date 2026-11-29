@@ -7300,7 +7300,8 @@ async function mulaiLembarUjian(paket, hasil) {
       .map((o, idx) => ({
         labelTampil: labelVisual[idx] || o.kode,
         kodeAsli: o.kode,
-        teks: o.teks
+        teks: o.teks || '',
+        gambar: normalisasiUrlGambarSoal(o.gambar || '')
       }));
 
     return { ...s, urlGambar: urlGambarNorm, opsiTampil };
@@ -7348,8 +7349,9 @@ async function mulaiLembarUjian(paket, hasil) {
   const badgeLive = document.getElementById('m5-status-live');
   if (badgeLive) {
     if (adalahModeBimbel) {
-      badgeLive.className = normalisasiKategoriSoal(paket.kategoriSoal) === 'TKA' ? 'dnc-badge dnc-badge-tka' : 'dnc-badge dnc-badge-asas';
-      badgeLive.textContent = `Bank Soal ${normalisasiKategoriSoal(paket.kategoriSoal)}`;
+      const katNorm = normalisasiKategoriSoal(paket.kategoriSoal);
+      badgeLive.className = `dnc-badge ${kelasBadgeKategoriSoal(katNorm)}`;
+      badgeLive.textContent = `Bank Soal ${katNorm}`;
     } else {
       badgeLive.className = 'dnc-badge dnc-badge-hijau';
       badgeLive.innerHTML = '<span class="dnc-dot-live"></span>Sesi Dibuka Guru';
