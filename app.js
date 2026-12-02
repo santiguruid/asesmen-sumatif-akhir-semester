@@ -7420,6 +7420,53 @@ function mulaiCountdownUjian() {
   timerUjianInterval = setInterval(updateTimer, 1000);
 }
 
+const BATAS_KUOTA_KESEMPATAN_M5 = 4;
+
+function evaluasiJawabanInteraktifM5(soal, jwb) {
+  if (!sesiUjianAktif || !soal || !jwb || jwb.terkunci) return;
+  const poinMaks = poinEfektifSoal(soal);
+  const skorButir = hitungSkorButirOtomatis(soal, jwb.jawaban);
+  const benar = poinMaks > 0 && skorButir >= poinMaks;
+
+  jwb.percobaan = Number(jwb.percobaan || 0) + 1;
+
+  if (benar) {
+    jwb.statusInteraktif = 'benar';
+    jwb.pesanFeedback = 'Yeay, benar! Hebat sekali!';
+    jwb.terkunci = true;
+    return;
+  }
+
+  const terpakai = Number(sesiUjianAktif.kuotaSalahTerpakai || 0);
+  if (jwb.percobaan === 1 && terpakai < BATAS_KUOTA_KESEMPATAN_M5) {
+    sesiUjianAktif.kuotaSalahTerpakai = terpakai + 1;
+    jwb.statusInteraktif = 'coba_lagi';
+    jwb.pesanFeedback = 'Belum tepat! Coba sekali lagi!';
+    jwb.terkunci = false;
+  } else {
+    jwb.statusInteraktif = 'salah_akhir';
+    jwb.pesanFeedback = 'Jawabanmu belum tepat!';
+    jwb.terkunci = true;
+  }
+}
+
+function renderFeedbackInteraktifM5(jwb) {
+  if (!jwb || !jwb.pesanFeedback) return '';
+  const sisa = Math.max(0, BATAS_KUOTA_KESEMPATAN_M5 - Number(sesiUjianAktif?.kuotaSalahTerpakai || 0));
+  const kelasBox = jwb.statusInteraktif === 'benar'
+    ? 'benar'
+    : (jwb.statusInteraktif === 'coba_lagi' ? 'coba-lagi' : 'salah-akhir');
+  const infoSisa = jwb.statusInteraktif === 'coba_lagi'
+    ? `Kesempatan 1x lagi di soal ini • Sisa kuota: ${sisa}/${BATAS_KUOTA_KESEMPATAN_M5} soal`
+    : `Sisa kuota kesempatan: ${sisa}/${BATAS_KUOTA_KESEMPATAN_M5} soal`;
+
+  return `
+    <div class="dnc-feedback-box ${kelasBox}" role="status" aria-live="polite">
+      <span>${esc(jwb.pesanFeedback)}</span>
+      <span class="dnc-badge dnc-badge-abu">${esc(infoSisa)}</span>
+    </div>`;
+}
+
 async function autosaveJawabanUjian() {
   if (!sesiUjianAktif) return;
   const badge = document.getElementById('m5-status-simpan');
@@ -7427,7 +7474,10 @@ async function autosaveJawabanUjian() {
   badge.className = 'dnc-badge dnc-badge-amber';
   try {
     const arr = Object.values(sesiUjianAktif.petaJawaban);
-    await dbUpdate(COLLECTIONS.hasilUjian, sesiUjianAktif.hasilId, { jawabanSiswa: arr });
+    await dbUpdate(COLLECTIONS.hasilUjian, sesiUjianAktif.hasilId, {
+      jawabanSiswa: arr,
+      kuotaSalahTerpakai: Number(sesiUjianAktif.kuotaSalahTerpakai || 0)
+    });
     badge.textContent = 'Tersimpan otomatis';
     badge.className = 'dnc-badge dnc-badge-hijau';
   } catch (e) {
