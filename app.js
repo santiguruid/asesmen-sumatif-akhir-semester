@@ -7532,24 +7532,33 @@ function renderSoalAktifM5() {
 
   const konten = document.getElementById('m5-soal-konten');
   if (soal.tipeSoal === 'Pilihan Ganda') {
+    const kelasStatusOpsi = jwb.statusInteraktif === 'benar'
+      ? 'dnc-opsi-benar'
+      : ((jwb.statusInteraktif === 'coba_lagi' || jwb.statusInteraktif === 'salah_akhir') ? 'dnc-opsi-salah' : '');
     konten.innerHTML = `
       <div class="dnc-opsi-petunjuk">Pilihan Ganda — Pilih satu jawaban yang paling tepat.</div>
       ${soal.urlGambar ? `<img src="${esc(soal.urlGambar)}" alt="Gambar soal" class="dnc-soal-gambar" title="Klik untuk memperbesar gambar">` : ''}
       <div class="dnc-soal-teks">${esc(soal.pertanyaan)}</div>
       <div class="dnc-opsi-list">
-        ${soal.opsiTampil.map(o => `
-          <button type="button" class="dnc-opsi-item ${jwb.jawaban === o.kodeAsli ? 'terpilih' : ''}" data-pilih-opsi="${esc(o.kodeAsli)}">
+        ${soal.opsiTampil.map(o => {
+          const aktif = jwb.jawaban === o.kodeAsli;
+          return `
+          <button type="button" class="dnc-opsi-item ${aktif ? `terpilih ${kelasStatusOpsi}` : ''}" data-pilih-opsi="${esc(o.kodeAsli)}" ${jwb.terkunci ? 'disabled' : ''}>
             <span class="dnc-opsi-kode">${esc(o.labelTampil)}</span>
             <div class="dnc-opsi-konten">
               ${o.teks ? `<span>${esc(o.teks)}</span>` : ''}
               ${o.gambar ? `<img src="${esc(o.gambar)}" alt="Gambar opsi ${esc(o.labelTampil)}" class="dnc-opsi-gambar">` : ''}
               ${o.gambar ? `<span class="dnc-form-bantuan" style="color:var(--primary);text-decoration:underline;width:fit-content" data-m5-zoom-opsi="${esc(o.kodeAsli)}">Perbesar gambar</span>` : ''}
             </div>
-          </button>`).join('')}
-      </div>`;
+          </button>`;
+        }).join('')}
+      </div>
+      ${renderFeedbackInteraktifM5(jwb)}`;
     konten.querySelectorAll('[data-pilih-opsi]').forEach(btn => {
       btn.addEventListener('click', async () => {
+        if (jwb.terkunci) return;
         jwb.jawaban = btn.dataset.pilihOpsi;
+        evaluasiJawabanInteraktifM5(soal, jwb);
         renderSoalAktifM5();
         await autosaveJawabanUjian();
       });
@@ -7563,15 +7572,18 @@ function renderSoalAktifM5() {
     });
   } else if (soal.tipeSoal === 'Pilihan Ganda Kompleks') {
     const dipilihSet = parseKunciKompleksSet(jwb.jawaban);
+    const kelasStatusOpsi = jwb.statusInteraktif === 'benar'
+      ? 'dnc-opsi-benar'
+      : ((jwb.statusInteraktif === 'coba_lagi' || jwb.statusInteraktif === 'salah_akhir') ? 'dnc-opsi-salah' : '');
     konten.innerHTML = `
-      <div class="dnc-opsi-petunjuk kompleks">Pilihan Ganda Kompleks — Centang lebih dari satu jawaban yang benar.</div>
+      <div class="dnc-opsi-petunjuk kompleks">Pilihan Ganda Kompleks — Centang lebih dari satu jawaban yang benar, lalu klik <strong>Periksa Jawaban</strong>.</div>
       ${soal.urlGambar ? `<img src="${esc(soal.urlGambar)}" alt="Gambar soal" class="dnc-soal-gambar" title="Klik untuk memperbesar gambar">` : ''}
       <div class="dnc-soal-teks">${esc(soal.pertanyaan)}</div>
       <div class="dnc-opsi-list">
         ${soal.opsiTampil.map(o => {
           const aktif = dipilihSet.has(o.kodeAsli);
           return `
-            <button type="button" class="dnc-opsi-item ${aktif ? 'terpilih' : ''}" data-toggle-kompleks="${esc(o.kodeAsli)}">
+            <button type="button" class="dnc-opsi-item ${aktif ? `terpilih ${kelasStatusOpsi}` : ''}" data-toggle-kompleks="${esc(o.kodeAsli)}" ${jwb.terkunci ? 'disabled' : ''}>
               <span class="dnc-opsi-cek">${aktif ? '✓' : ''}</span>
               <span class="dnc-opsi-kode">${esc(o.labelTampil)}</span>
               <div class="dnc-opsi-konten">
@@ -7581,9 +7593,15 @@ function renderSoalAktifM5() {
               </div>
             </button>`;
         }).join('')}
-      </div>`;
+      </div>
+      <div class="dnc-pgk-aksi-bar">
+        <span class="dnc-form-bantuan">${jwb.terkunci ? 'Jawaban soal ini sudah dikunci.' : 'Pilih jawaban lalu tekan tombol Periksa Jawaban.'}</span>
+        <button type="button" id="m5-btn-cek-pgk" class="dnc-tombol dnc-tombol-primer" ${jwb.terkunci || dipilihSet.size === 0 ? 'disabled' : ''}>Periksa Jawaban</button>
+      </div>
+      ${renderFeedbackInteraktifM5(jwb)}`;
     konten.querySelectorAll('[data-toggle-kompleks]').forEach(btn => {
       btn.addEventListener('click', async () => {
+        if (jwb.terkunci) return;
         const kode = btn.dataset.toggleKompleks;
         const setBaru = parseKunciKompleksSet(jwb.jawaban);
         if (setBaru.has(kode)) setBaru.delete(kode);
@@ -7592,6 +7610,12 @@ function renderSoalAktifM5() {
         renderSoalAktifM5();
         await autosaveJawabanUjian();
       });
+    });
+    document.getElementById('m5-btn-cek-pgk')?.addEventListener('click', async () => {
+      if (jwb.terkunci || parseKunciKompleksSet(jwb.jawaban).size === 0) return;
+      evaluasiJawabanInteraktifM5(soal, jwb);
+      renderSoalAktifM5();
+      await autosaveJawabanUjian();
     });
     konten.querySelectorAll('[data-m5-zoom-opsi]').forEach(el => {
       el.addEventListener('click', e => {
