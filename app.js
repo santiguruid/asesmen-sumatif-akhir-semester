@@ -7536,7 +7536,7 @@ function renderSoalAktifM5() {
       ? 'dnc-opsi-benar'
       : ((jwb.statusInteraktif === 'coba_lagi' || jwb.statusInteraktif === 'salah_akhir') ? 'dnc-opsi-salah' : '');
     konten.innerHTML = `
-      <div class="dnc-opsi-petunjuk">Pilihan Ganda — Pilih satu jawaban yang paling tepat.</div>
+      <div class="dnc-opsi-petunjuk">Pilihan Ganda — Pilih satu jawaban yang paling tepat, lalu klik <strong>Periksa Jawaban</strong>.</div>
       ${soal.urlGambar ? `<img src="${esc(soal.urlGambar)}" alt="Gambar soal" class="dnc-soal-gambar" title="Klik untuk memperbesar gambar">` : ''}
       <div class="dnc-soal-teks">${esc(soal.pertanyaan)}</div>
       <div class="dnc-opsi-list">
@@ -7553,15 +7553,25 @@ function renderSoalAktifM5() {
           </button>`;
         }).join('')}
       </div>
+      <div class="dnc-pgk-aksi-bar">
+        <span class="dnc-form-bantuan">${jwb.terkunci ? 'Jawaban soal ini sudah dikunci.' : 'Pilih salah satu opsi lalu tekan tombol Periksa Jawaban.'}</span>
+        <button type="button" id="m5-btn-cek-pg" class="dnc-tombol dnc-tombol-primer" ${jwb.terkunci || !jwb.jawaban ? 'disabled' : ''}>Periksa Jawaban</button>
+      </div>
       ${renderFeedbackInteraktifM5(jwb)}`;
     konten.querySelectorAll('[data-pilih-opsi]').forEach(btn => {
       btn.addEventListener('click', async () => {
         if (jwb.terkunci) return;
         jwb.jawaban = btn.dataset.pilihOpsi;
-        evaluasiJawabanInteraktifM5(soal, jwb);
+        if (jwb.statusInteraktif === 'coba_lagi') jwb.statusInteraktif = '';
         renderSoalAktifM5();
         await autosaveJawabanUjian();
       });
+    });
+    document.getElementById('m5-btn-cek-pg')?.addEventListener('click', async () => {
+      if (jwb.terkunci || !jwb.jawaban) return;
+      evaluasiJawabanInteraktifM5(soal, jwb);
+      renderSoalAktifM5();
+      await autosaveJawabanUjian();
     });
     konten.querySelectorAll('[data-m5-zoom-opsi]').forEach(el => {
       el.addEventListener('click', e => {
@@ -7607,6 +7617,7 @@ function renderSoalAktifM5() {
         if (setBaru.has(kode)) setBaru.delete(kode);
         else setBaru.add(kode);
         jwb.jawaban = [...setBaru].sort().join(', ');
+        if (jwb.statusInteraktif === 'coba_lagi') jwb.statusInteraktif = '';
         renderSoalAktifM5();
         await autosaveJawabanUjian();
       });
