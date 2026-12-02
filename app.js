@@ -7314,10 +7314,30 @@ async function mulaiLembarUjian(paket, hasil) {
 
   const petaJawaban = {};
   (hasil.jawabanSiswa || []).forEach(j => {
-    petaJawaban[j.soalId] = { soalId: j.soalId, jawaban: j.jawaban || '', ragu: Boolean(j.ragu), skor: Number(j.skor || 0) };
+    petaJawaban[j.soalId] = {
+      soalId: j.soalId,
+      jawaban: j.jawaban || '',
+      ragu: Boolean(j.ragu),
+      skor: Number(j.skor || 0),
+      percobaan: Number(j.percobaan || 0),
+      terkunci: Boolean(j.terkunci),
+      statusInteraktif: j.statusInteraktif || '',
+      pesanFeedback: j.pesanFeedback || ''
+    };
   });
   daftarSoal.forEach(s => {
-    if (!petaJawaban[s.id]) petaJawaban[s.id] = { soalId: s.id, jawaban: '', ragu: false, skor: 0 };
+    if (!petaJawaban[s.id]) {
+      petaJawaban[s.id] = {
+        soalId: s.id,
+        jawaban: '',
+        ragu: false,
+        skor: 0,
+        percobaan: 0,
+        terkunci: false,
+        statusInteraktif: '',
+        pesanFeedback: ''
+      };
+    }
   });
 
   const adalahModeBimbel = Boolean(paket.modeBimbel);
@@ -7338,7 +7358,8 @@ async function mulaiLembarUjian(paket, hasil) {
     modeBimbel: adalahModeBimbel,
     mulaiBimbelMs: keDate(hasil.waktuMulaiKerja)?.getTime() || Date.now(),
     jumlahPelanggaran: Number(hasil.jumlahPelanggaran || 0),
-    logPelanggaran: Array.isArray(hasil.logPelanggaran) ? [...hasil.logPelanggaran] : []
+    logPelanggaran: Array.isArray(hasil.logPelanggaran) ? [...hasil.logPelanggaran] : [],
+    kuotaSalahTerpakai: Number(hasil.kuotaSalahTerpakai || 0)
   };
   sedangSubmitUjian = false;
 
