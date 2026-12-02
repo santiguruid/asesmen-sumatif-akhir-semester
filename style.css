@@ -1582,6 +1582,76 @@ svg.dnc-ikon {
   border-color: var(--primary);
 }
 
+.dnc-opsi-item:disabled {
+  cursor: not-allowed;
+  opacity: 0.85;
+}
+
+.dnc-opsi-item.dnc-opsi-benar {
+  border-color: var(--success);
+  background: #ECFDF5;
+}
+
+.dnc-opsi-item.dnc-opsi-benar .dnc-opsi-kode,
+.dnc-opsi-item.dnc-opsi-benar .dnc-opsi-cek {
+  background: var(--success);
+  border-color: var(--success);
+  color: #FFFFFF;
+}
+
+.dnc-opsi-item.dnc-opsi-salah {
+  border-color: var(--danger);
+  background: #FEF2F2;
+}
+
+.dnc-opsi-item.dnc-opsi-salah .dnc-opsi-kode,
+.dnc-opsi-item.dnc-opsi-salah .dnc-opsi-cek {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #FFFFFF;
+}
+
+.dnc-feedback-box {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dnc-feedback-box.benar {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+  color: #065F46;
+}
+
+.dnc-feedback-box.coba-lagi {
+  background: #FFFBEB;
+  border-color: #FDE68A;
+  color: #92400E;
+}
+
+.dnc-feedback-box.salah-akhir {
+  background: #FEF2F2;
+  border-color: #FECACA;
+  color: #991B1B;
+}
+
+.dnc-pgk-aksi-bar {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .dnc-soal-nav-footer {
   margin-top: 20px;
   padding-top: 14px;
