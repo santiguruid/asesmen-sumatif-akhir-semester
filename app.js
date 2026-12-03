@@ -8691,12 +8691,12 @@ function susunDataLegerNilai({ kelasId = '', ambilNilaiMode = 'tertinggi' } = {}
     return true;
   });
 
-  // 1. Kumpulkan paket soal/mata pelajaran & urutkan berdasarkan waktu pengerjaan paling awal
+  // 1. Kumpulkan paket soal/mata pelajaran & urutkan berdasarkan waktu pengerjaan aktual siswa paling awal
   const petaKolom = new Map();
   sumberHasil.forEach(h => {
     const infoPaket = cariInfoPaketHasil(h);
     const keyKolom = h.paketId || h.mapelId || '__umum__';
-    const waktuAwal = keDate(h.waktuMulaiKerja || h.waktuSelesaiKerja || h.dibuat)?.getTime() || Number.MAX_SAFE_INTEGER;
+    const waktuKerjaSiswa = keDate(h.waktuMulaiKerja || h.waktuSelesaiKerja || h.dibuat)?.getTime() || Number.MAX_SAFE_INTEGER;
     const namaMapel = namaMapelById(h.mapelId);
     const labelHeader = namaMapel && namaMapel !== '-'
       ? `${namaMapel} (${infoPaket?.judulPaket || 'Paket'})`
@@ -8710,18 +8710,29 @@ function susunDataLegerNilai({ kelasId = '', ambilNilaiMode = 'tertinggi' } = {}
         namaMapel,
         judulPaket: infoPaket?.judulPaket || '',
         labelHeader,
-        waktuPalingAwal: waktuAwal
+        waktuPalingAwal: waktuKerjaSiswa,
+        waktuPalingAkhir: waktuKerjaSiswa === Number.MAX_SAFE_INTEGER ? 0 : waktuKerjaSiswa
       });
     } else {
       const eks = petaKolom.get(keyKolom);
-      if (waktuAwal < eks.waktuPalingAwal) eks.waktuPalingAwal = waktuAwal;
+      if (waktuKerjaSiswa < eks.waktuPalingAwal) eks.waktuPalingAwal = waktuKerjaSiswa;
+      if (waktuKerjaSiswa !== Number.MAX_SAFE_INTEGER && waktuKerjaSiswa > eks.waktuPalingAkhir) {
+        eks.waktuPalingAkhir = waktuKerjaSiswa;
+      }
     }
   });
 
-  const kolomMapelUrut = [...petaKolom.values()].sort((a, b) => {
-    if (a.waktuPalingAwal !== b.waktuPalingAwal) return a.waktuPalingAwal - b.waktuPalingAwal;
-    return a.labelHeader.localeCompare(b.labelHeader, 'id', { sensitivity: 'base' });
-  });
+  const kolomMapelUrut = [...petaKolom.values()]
+    .map(k => {
+      const awalTeks = k.waktuPalingAwal !== Number.MAX_SAFE_INTEGER ? formatHariTanggalPelaksanaan(k.waktuPalingAwal) : '-';
+      const akhirTeks = k.waktuPalingAkhir ? formatHariTanggalPelaksanaan(k.waktuPalingAkhir) : awalTeks;
+      const rentangHariTanggal = awalTeks === akhirTeks ? awalTeks : `${awalTeks} – ${akhirTeks}`;
+      return { ...k, rentangHariTanggal };
+    })
+    .sort((a, b) => {
+      if (a.waktuPalingAwal !== b.waktuPalingAwal) return a.waktuPalingAwal - b.waktuPalingAwal;
+      return a.labelHeader.localeCompare(b.labelHeader, 'id', { sensitivity: 'base' });
+    });
 
   // 2. Kumpulkan daftar siswa (dari master siswa pada kelas terpilih + peserta yang sudah mengerjakan)
   const petaSiswa = new Map();
@@ -8751,15 +8762,20 @@ function susunDataLegerNilai({ kelasId = '', ambilNilaiMode = 'tertinggi' } = {}
     const barisSiswa = petaSiswa.get(h.penggunaId);
     const keyKolom = h.paketId || h.mapelId || '__umum__';
     const skorBaru = Number(h.skorAkhir ?? 0);
-    const waktuBaru = keDate(h.waktuSelesaiKerja || h.waktuMulaiKerja || h.dibuat)?.getTime() || 0;
+    const waktuKerjaMs = keDate(h.waktuMulaiKerja || h.waktuSelesaiKerja || h.dibuat)?.getTime() || 0;
+    const hariTanggalKerja = formatHariTanggalPelaksanaan(h.waktuMulaiKerja || h.waktuSelesaiKerja || h.dibuat);
     const lama = barisSiswa.nilaiPerKolom[keyKolom];
 
     if (!lama) {
-      barisSiswa.nilaiPerKolom[keyKolom] = { skor: skorBaru, waktu: waktuBaru };
+      barisSiswa.nilaiPerKolom[keyKolom] = { skor: skorBaru, waktu: waktuKerjaMs, hariTanggal: hariTanggalKerja };
     } else if (ambilNilaiMode === 'terbaru') {
-      if (waktuBaru >= lama.waktu) barisSiswa.nilaiPerKolom[keyKolom] = { skor: skorBaru, waktu: waktuBaru };
+      if (waktuKerjaMs >= lama.waktu) {
+        barisSiswa.nilaiPerKolom[keyKolom] = { skor: skorBaru, waktu: waktuKerjaMs, hariTanggal: hariTanggalKerja };
+      }
     } else {
-      if (skorBaru > lama.skor) barisSiswa.nilaiPerKolom[keyKolom] = { skor: skorBaru, waktu: waktuBaru };
+      if (skorBaru > lama.skor) {
+        barisSiswa.nilaiPerKolom[keyKolom] = { skor: skorBaru, waktu: waktuKerjaMs, hariTanggal: hariTanggalKerja };
+      }
     }
   });
 
@@ -8768,19 +8784,21 @@ function susunDataLegerNilai({ kelasId = '', ambilNilaiMode = 'tertinggi' } = {}
     .map((s, idx) => {
       let total = 0;
       let jmlTerisi = 0;
-      const nilaiMapel = kolomMapelUrut.map(kol => {
+      const detailMapel = kolomMapelUrut.map(kol => {
         const entri = s.nilaiPerKolom[kol.key];
         if (entri === undefined) return null;
         total = bulatDua(total + entri.skor);
         jmlTerisi++;
-        return entri.skor;
+        return entri;
       });
+      const nilaiMapel = detailMapel.map(d => (d ? d.skor : null));
       const rataRata = jmlTerisi > 0 ? bulatDua(total / jmlTerisi) : 0;
       return {
         no: idx + 1,
         penggunaId: s.penggunaId,
         namaLengkap: s.namaLengkap,
         nilaiMapel,
+        detailMapel,
         total,
         rataRata
       };
@@ -8797,10 +8815,12 @@ async function eksporLegerNilaiExcel({ kelasId = '', ambilNilaiMode = 'tertinggi
 
   const XLSX = await muatSheetJs();
   const namaKelasLabel = kelasId ? (cariById('kelas', kelasId)?.kodeKelas || kelasId) : 'Semua_Kelas';
+
+  // Setiap mata pelajaran memuat kolom Nilai dan Hari & Tanggal Pengerjaan Siswa
   const headerKolom = [
     'No. Urut Siswa',
     'Nama Lengkap',
-    ...kolomMapelUrut.map(k => k.labelHeader),
+    ...kolomMapelUrut.flatMap(k => [k.labelHeader, `Hari & Tanggal (${k.namaMapel && k.namaMapel !== '-' ? k.namaMapel : k.judulPaket})`]),
     'Total',
     'Rata-rata'
   ];
@@ -8813,7 +8833,7 @@ async function eksporLegerNilaiExcel({ kelasId = '', ambilNilaiMode = 'tertinggi
     ...barisUrut.map(b => [
       b.no,
       b.namaLengkap,
-      ...b.nilaiMapel.map(v => (v === null ? '' : v)),
+      ...b.detailMapel.flatMap(d => (d === null ? ['', '-'] : [d.skor, d.hariTanggal])),
       b.total,
       b.rataRata
     ])
@@ -8823,7 +8843,10 @@ async function eksporLegerNilaiExcel({ kelasId = '', ambilNilaiMode = 'tertinggi
   ws['!cols'] = [
     { wch: 15 },
     { wch: 30 },
-    ...kolomMapelUrut.map(k => ({ wch: Math.max(18, Math.min(34, k.labelHeader.length + 4)) })),
+    ...kolomMapelUrut.flatMap(k => [
+      { wch: Math.max(18, Math.min(34, k.labelHeader.length + 4)) },
+      { wch: 22 }
+    ]),
     { wch: 12 },
     { wch: 12 }
   ];
@@ -8860,7 +8883,7 @@ function bukaModalLegerNilaiM6() {
     }
 
     if (info) {
-      info.textContent = `Menampilkan ${barisUrut.length} siswa dan ${kolomMapelUrut.length} mata pelajaran/paket (diurutkan dari pengerjaan paling awal).`;
+      info.textContent = `Menampilkan ${barisUrut.length} siswa dan ${kolomMapelUrut.length} mata pelajaran/paket (diurutkan dari pengerjaan siswa paling awal).`;
     }
 
     wadah.innerHTML = `
@@ -8870,7 +8893,7 @@ function bukaModalLegerNilaiM6() {
             <tr>
               <th>No. Urut</th>
               <th>Nama Lengkap</th>
-              ${kolomMapelUrut.map(k => `<th>${esc(k.labelHeader)}<div style="font-weight:400;text-transform:none">${esc(formatHariTanggalPelaksanaan(k.waktuPalingAwal))}</div></th>`).join('')}
+              ${kolomMapelUrut.map(k => `<th>${esc(k.labelHeader)}<div style="font-weight:400;text-transform:none">${esc(k.rentangHariTanggal)}</div></th>`).join('')}
               <th>Total</th>
               <th>Rata-rata</th>
             </tr>
@@ -8880,7 +8903,7 @@ function bukaModalLegerNilaiM6() {
               <tr>
                 <td data-label="No. Urut"><strong>${b.no}</strong></td>
                 <td data-label="Nama Lengkap"><strong>${esc(b.namaLengkap)}</strong></td>
-                ${b.nilaiMapel.map((v, i) => `<td data-label="${esc(kolomMapelUrut[i].labelHeader)}">${v === null ? '<span class="dnc-teks-muted">-</span>' : `<strong>${esc(v)}</strong>`}</td>`).join('')}
+                ${b.detailMapel.map((d, i) => `<td data-label="${esc(kolomMapelUrut[i].labelHeader)}">${d === null ? '<span class="dnc-teks-muted">-</span>' : `<strong>${esc(d.skor)}</strong><div class="dnc-form-bantuan">${esc(d.hariTanggal)}</div>`}</td>`).join('')}
                 <td data-label="Total"><strong>${esc(b.total)}</strong></td>
                 <td data-label="Rata-rata"><span class="dnc-badge dnc-badge-biru">${esc(b.rataRata)}</span></td>
               </tr>`).join('')}
