@@ -7118,6 +7118,32 @@ async function mulaiLatihanBimbel(paketId, kerjakanUlang = false) {
   await mulaiLembarUjian(paket, hasil);
 }
 
+const MAKS_PERCOBAAN_PAKET_SISWA = 3;
+
+function ambilRiwayatPercobaanPaket(paketId, penggunaId, sumberList = stateMemori.hasilUjian) {
+  const daftar = (sumberList || [])
+    .filter(h => h.paketId === paketId && h.penggunaId === penggunaId)
+    .sort((a, b) => {
+      const ka = Number(a.percobaanKe || 0);
+      const kb = Number(b.percobaanKe || 0);
+      if (ka && kb && ka !== kb) return ka - kb;
+      return (keDate(a.waktuMulaiKerja || a.dibuat)?.getTime() || 0) - (keDate(b.waktuMulaiKerja || b.dibuat)?.getTime() || 0);
+    })
+    .map((h, idx) => ({
+      ...h,
+      percobaanKeNomor: Number(h.percobaanKe || (idx + 1))
+    }));
+  const sedangAktif = daftar.find(h => h.statusUjian === 'Sedang Dikerjakan') || null;
+  const selesaiList = daftar.filter(h => h.statusUjian !== 'Sedang Dikerjakan');
+  return {
+    semua: daftar,
+    sedangAktif,
+    selesaiList,
+    jumlahSelesai: selesaiList.length,
+    totalPercobaan: daftar.length
+  };
+}
+
 function renderGridUjianSiswa() {
   const grid = document.getElementById('grid-ujian-siswa');
   if (!grid) return;
@@ -7128,28 +7154,39 @@ function renderGridUjianSiswa() {
   }
 
   grid.innerHTML = paketAktif.map(p => {
-    const hasilId = `${p.id}_${penggunaAktif.id}`;
-    const hasil = stateMemori.hasilUjian.find(h => h.id === hasilId || (h.paketId === p.id && h.penggunaId === penggunaAktif.id));
+    const riwayat = ambilRiwayatPercobaanPaket(p.id, penggunaAktif.id);
+    const jmlSelesai = riwayat.jumlahSelesai;
+    const sesiJalan = riwayat.sedangAktif;
     const dibukaGuru = Boolean(p.ujianDibuka);
 
     let statusBadgeHtml = '';
     let tombolAksi = '';
 
-    if (hasil && hasil.statusUjian !== 'Sedang Dikerjakan') {
-      statusBadgeHtml = badgeStatus('Selesai');
-      tombolAksi = `<button type="button" class="dnc-tombol dnc-tombol-sekunder dnc-tombol-penuh" disabled>Sudah Diselesaikan (${esc(hasil.statusUjian)})</button>`;
+    if (sesiJalan) {
+      statusBadgeHtml = `<span class="dnc-badge dnc-badge-hijau"><span class="dnc-dot-live"></span>Sedang Dikerjakan (Ke-${sesiJalan.percobaanKeNomor})</span>`;
+      tombolAksi = `<button type="button" class="dnc-tombol dnc-tombol-aksen dnc-tombol-penuh" data-lanjut-ujian="${esc(p.id)}">Lanjutkan Percobaan Ke-${sesiJalan.percobaanKeNomor}</button>`;
+    } else if (jmlSelesai >= MAKS_PERCOBAAN_PAKET_SISWA) {
+      statusBadgeHtml = badgeStatus(`Selesai (${MAKS_PERCOBAAN_PAKET_SISWA}/${MAKS_PERCOBAAN_PAKET_SISWA}x)`);
+      tombolAksi = `<button type="button" class="dnc-tombol dnc-tombol-sekunder dnc-tombol-penuh" disabled>Batas Maksimal ${MAKS_PERCOBAAN_PAKET_SISWA}x Pengerjaan Tercapai</button>`;
     } else if (!dibukaGuru) {
       statusBadgeHtml = p.dihentikanPada
         ? `<span class="dnc-badge dnc-badge-merah">Dihentikan Guru</span>`
         : `<span class="dnc-badge dnc-badge-amber">Menunggu Mulai Guru</span>`;
       tombolAksi = `<button type="button" class="dnc-tombol dnc-tombol-sekunder dnc-tombol-penuh" disabled>${p.dihentikanPada ? 'Ujian Telah Dihentikan Guru' : 'Menunggu Guru Klik Mulai Ujian'}</button>`;
-    } else if (hasil && hasil.statusUjian === 'Sedang Dikerjakan') {
-      statusBadgeHtml = `<span class="dnc-badge dnc-badge-hijau"><span class="dnc-dot-live"></span>Sedang Dikerjakan</span>`;
-      tombolAksi = `<button type="button" class="dnc-tombol dnc-tombol-aksen dnc-tombol-penuh" data-lanjut-ujian="${esc(p.id)}">Lanjutkan Sesi Ujian</button>`;
     } else {
-      statusBadgeHtml = `<span class="dnc-badge dnc-badge-hijau"><span class="dnc-dot-live"></span>Ujian Dibuka</span>`;
-      tombolAksi = `<button type="button" class="dnc-tombol dnc-tombol-primer dnc-tombol-penuh" data-mulai-ujian="${esc(p.id)}">Mulai Ujian (Masukkan Token)</button>`;
+      const keBerikutnya = jmlSelesai + 1;
+      statusBadgeHtml = jmlSelesai > 0
+        ? `<span class="dnc-badge dnc-badge-biru">Dikerjakan ${jmlSelesai}/${MAKS_PERCOBAAN_PAKET_SISWA}x</span>`
+        : `<span class="dnc-badge dnc-badge-hijau"><span class="dnc-dot-live"></span>Ujian Dibuka</span>`;
+      tombolAksi = `<button type="button" class="dnc-tombol dnc-tombol-primer dnc-tombol-penuh" data-mulai-ujian="${esc(p.id)}">${jmlSelesai > 0 ? `Kerjakan Ulang (Percobaan Ke-${keBerikutnya}/${MAKS_PERCOBAAN_PAKET_SISWA})` : 'Mulai Ujian (Masukkan Token)'}</button>`;
     }
+
+    const rincianNilaiHtml = riwayat.selesaiList.length
+      ? riwayat.selesaiList.map(h => {
+          const infoNilai = p.tampilkanNilai ? `Nilai <strong>${esc(h.skorAkhir ?? 0)}</strong>` : esc(h.statusUjian);
+          return `Ke-${h.percobaanKeNomor}: ${infoNilai}`;
+        }).join(' • ')
+      : 'Belum ada pengerjaan selesai';
 
     return `
       <article class="dnc-kartu-ujian">
@@ -7163,6 +7200,11 @@ function renderGridUjianSiswa() {
           <div><span class="dnc-teks-muted">Selesai:</span><br><strong>${formatTanggal(p.waktuSelesai, true)}</strong></div>
           <div><span class="dnc-teks-muted">Durasi:</span><br><strong>${esc(p.durasiMenit)} menit</strong></div>
           <div><span class="dnc-teks-muted">Jumlah Soal:</span><br><strong>${(p.daftarSoalIds || []).length} butir</strong></div>
+          <div style="grid-column:1/-1;padding-top:4px;border-top:1px dashed var(--border)">
+            <span class="dnc-teks-muted">Status Pengerjaan:</span>
+            <strong>Sudah dikerjakan ${jmlSelesai} dari ${MAKS_PERCOBAAN_PAKET_SISWA} kali</strong>
+            <div class="dnc-form-bantuan" style="margin-top:2px">${rincianNilaiHtml}</div>
+          </div>
         </div>
         ${tombolAksi}
       </article>`;
