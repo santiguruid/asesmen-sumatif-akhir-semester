@@ -8683,6 +8683,250 @@ function eksporRekapNilaiCsv() {
   unduhBlobFile(new Blob([baris.join('\n')], { type: 'text/csv;charset=utf-8' }), `Rekap_Nilai_RAD_${formatTanggal(new Date()).replace(/\//g, '-')}.csv`);
   tampilkanToast('Rekap nilai CSV Ruang Asesmen Digital (RAD) berhasil diunduh.');
 }
+
+function susunDataLegerNilai({ kelasId = '', ambilNilaiMode = 'tertinggi' } = {}) {
+  const sumberHasil = (stateMemori.hasilUjian || []).filter(h => {
+    if (h.statusUjian === 'Sedang Dikerjakan') return false;
+    if (kelasId && h.kelasId !== kelasId) return false;
+    return true;
+  });
+
+  // 1. Kumpulkan paket soal/mata pelajaran & urutkan berdasarkan waktu pengerjaan paling awal
+  const petaKolom = new Map();
+  sumberHasil.forEach(h => {
+    const infoPaket = cariInfoPaketHasil(h);
+    const keyKolom = h.paketId || h.mapelId || '__umum__';
+    const waktuAwal = keDate(h.waktuMulaiKerja || h.waktuSelesaiKerja || h.dibuat)?.getTime() || Number.MAX_SAFE_INTEGER;
+    const namaMapel = namaMapelById(h.mapelId);
+    const labelHeader = namaMapel && namaMapel !== '-'
+      ? `${namaMapel} (${infoPaket?.judulPaket || 'Paket'})`
+      : (infoPaket?.judulPaket || 'Mata Pelajaran');
+
+    if (!petaKolom.has(keyKolom)) {
+      petaKolom.set(keyKolom, {
+        key: keyKolom,
+        paketId: h.paketId || '',
+        mapelId: h.mapelId || '',
+        namaMapel,
+        judulPaket: infoPaket?.judulPaket || '',
+        labelHeader,
+        waktuPalingAwal: waktuAwal
+      });
+    } else {
+      const eks = petaKolom.get(keyKolom);
+      if (waktuAwal < eks.waktuPalingAwal) eks.waktuPalingAwal = waktuAwal;
+    }
+  });
+
+  const kolomMapelUrut = [...petaKolom.values()].sort((a, b) => {
+    if (a.waktuPalingAwal !== b.waktuPalingAwal) return a.waktuPalingAwal - b.waktuPalingAwal;
+    return a.labelHeader.localeCompare(b.labelHeader, 'id', { sensitivity: 'base' });
+  });
+
+  // 2. Kumpulkan daftar siswa (dari master siswa pada kelas terpilih + peserta yang sudah mengerjakan)
+  const petaSiswa = new Map();
+  if (kelasId) {
+    stateMemori.pengguna
+      .filter(u => normalisasiRoleDnc(u.role) === 'Siswa' && u.kelasId === kelasId && u.statusAktif !== false)
+      .forEach(u => {
+        petaSiswa.set(u.id, {
+          penggunaId: u.id,
+          namaLengkap: u.namaLengkap || u.id,
+          nomorInduk: u.nomorInduk || '',
+          nilaiPerKolom: {}
+        });
+      });
+  }
+
+  sumberHasil.forEach(h => {
+    const u = cariById('pengguna', h.penggunaId);
+    if (!petaSiswa.has(h.penggunaId)) {
+      petaSiswa.set(h.penggunaId, {
+        penggunaId: h.penggunaId,
+        namaLengkap: u?.namaLengkap || h.penggunaId,
+        nomorInduk: u?.nomorInduk || '',
+        nilaiPerKolom: {}
+      });
+    }
+    const barisSiswa = petaSiswa.get(h.penggunaId);
+    const keyKolom = h.paketId || h.mapelId || '__umum__';
+    const skorBaru = Number(h.skorAkhir ?? 0);
+    const waktuBaru = keDate(h.waktuSelesaiKerja || h.waktuMulaiKerja || h.dibuat)?.getTime() || 0;
+    const lama = barisSiswa.nilaiPerKolom[keyKolom];
+
+    if (!lama) {
+      barisSiswa.nilaiPerKolom[keyKolom] = { skor: skorBaru, waktu: waktuBaru };
+    } else if (ambilNilaiMode === 'terbaru') {
+      if (waktuBaru >= lama.waktu) barisSiswa.nilaiPerKolom[keyKolom] = { skor: skorBaru, waktu: waktuBaru };
+    } else {
+      if (skorBaru > lama.skor) barisSiswa.nilaiPerKolom[keyKolom] = { skor: skorBaru, waktu: waktuBaru };
+    }
+  });
+
+  const barisUrut = [...petaSiswa.values()]
+    .sort((a, b) => String(a.namaLengkap).localeCompare(String(b.namaLengkap), 'id', { sensitivity: 'base' }))
+    .map((s, idx) => {
+      let total = 0;
+      let jmlTerisi = 0;
+      const nilaiMapel = kolomMapelUrut.map(kol => {
+        const entri = s.nilaiPerKolom[kol.key];
+        if (entri === undefined) return null;
+        total = bulatDua(total + entri.skor);
+        jmlTerisi++;
+        return entri.skor;
+      });
+      const rataRata = jmlTerisi > 0 ? bulatDua(total / jmlTerisi) : 0;
+      return {
+        no: idx + 1,
+        penggunaId: s.penggunaId,
+        namaLengkap: s.namaLengkap,
+        nilaiMapel,
+        total,
+        rataRata
+      };
+    });
+
+  return { kolomMapelUrut, barisUrut };
+}
+
+async function eksporLegerNilaiExcel({ kelasId = '', ambilNilaiMode = 'tertinggi' } = {}) {
+  const { kolomMapelUrut, barisUrut } = susunDataLegerNilai({ kelasId, ambilNilaiMode });
+  if (!kolomMapelUrut.length || !barisUrut.length) {
+    throw new Error('Belum ada data nilai selesai yang dapat direkap menjadi Leger Nilai.');
+  }
+
+  const XLSX = await muatSheetJs();
+  const namaKelasLabel = kelasId ? (cariById('kelas', kelasId)?.kodeKelas || kelasId) : 'Semua_Kelas';
+  const headerKolom = [
+    'No. Urut Siswa',
+    'Nama Lengkap',
+    ...kolomMapelUrut.map(k => k.labelHeader),
+    'Total',
+    'Rata-rata'
+  ];
+
+  const aoa = [
+    [`LEGER NILAI RUANG ASESMEN DIGITAL (RAD) — ${namaKelasLabel.replace(/_/g, ' ')}`],
+    [`Diurutkan dari paket soal yang dikerjakan paling awal • Mode nilai percobaan: ${ambilNilaiMode === 'terbaru' ? 'Percobaan Terakhir' : 'Nilai Tertinggi'}`],
+    [],
+    headerKolom,
+    ...barisUrut.map(b => [
+      b.no,
+      b.namaLengkap,
+      ...b.nilaiMapel.map(v => (v === null ? '' : v)),
+      b.total,
+      b.rataRata
+    ])
+  ];
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [
+    { wch: 15 },
+    { wch: 30 },
+    ...kolomMapelUrut.map(k => ({ wch: Math.max(18, Math.min(34, k.labelHeader.length + 4)) })),
+    { wch: 12 },
+    { wch: 12 }
+  ];
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Leger Nilai RAD');
+  const wbOut = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  const namaFile = `Leger_Nilai_RAD_${namaKelasLabel}_${formatTanggal(new Date()).replace(/\//g, '-')}.xlsx`;
+
+  unduhBlobFile(
+    new Blob([wbOut], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+    namaFile
+  );
+  tampilkanToast(`Leger Nilai Excel (${namaFile}) berhasil diunduh.`);
+}
+
+function bukaModalLegerNilaiM6() {
+  const kelasList = daftarKelasDiizinkan();
+  const kelasDefault = document.getElementById('filter-kelas-hasil')?.value || (kelasList.length === 1 ? kelasList[0].id : '');
+
+  const renderPratinjauLeger = () => {
+    const wadah = document.getElementById('wadah-pratinjau-leger-m6');
+    const info = document.getElementById('info-leger-m6');
+    if (!wadah) return;
+
+    const kelasId = document.getElementById('f-leger-kelas')?.value || '';
+    const ambilNilaiMode = document.getElementById('f-leger-mode')?.value || 'tertinggi';
+    const { kolomMapelUrut, barisUrut } = susunDataLegerNilai({ kelasId, ambilNilaiMode });
+
+    if (!kolomMapelUrut.length || !barisUrut.length) {
+      if (info) info.textContent = 'Belum ada data nilai ujian yang selesai pada filter kelas ini.';
+      wadah.innerHTML = '<div class="dnc-kosong-box">Belum ada data nilai untuk ditampilkan pada Leger Nilai.</div>';
+      return;
+    }
+
+    if (info) {
+      info.textContent = `Menampilkan ${barisUrut.length} siswa dan ${kolomMapelUrut.length} mata pelajaran/paket (diurutkan dari pengerjaan paling awal).`;
+    }
+
+    wadah.innerHTML = `
+      <div class="dnc-pembungkus-tabel dnc-mt-12">
+        <table class="dnc-tabel dnc-tabel-padat">
+          <thead>
+            <tr>
+              <th>No. Urut</th>
+              <th>Nama Lengkap</th>
+              ${kolomMapelUrut.map(k => `<th>${esc(k.labelHeader)}<div style="font-weight:400;text-transform:none">${esc(formatHariTanggalPelaksanaan(k.waktuPalingAwal))}</div></th>`).join('')}
+              <th>Total</th>
+              <th>Rata-rata</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${barisUrut.map(b => `
+              <tr>
+                <td data-label="No. Urut"><strong>${b.no}</strong></td>
+                <td data-label="Nama Lengkap"><strong>${esc(b.namaLengkap)}</strong></td>
+                ${b.nilaiMapel.map((v, i) => `<td data-label="${esc(kolomMapelUrut[i].labelHeader)}">${v === null ? '<span class="dnc-teks-muted">-</span>' : `<strong>${esc(v)}</strong>`}</td>`).join('')}
+                <td data-label="Total"><strong>${esc(b.total)}</strong></td>
+                <td data-label="Rata-rata"><span class="dnc-badge dnc-badge-biru">${esc(b.rataRata)}</span></td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  };
+
+  bukaModalFormDnc({
+    judul: 'Leger Nilai Seluruh Mata Pelajaran (Microsoft Excel)',
+    lebar: true,
+    labelSimpan: 'Unduh Excel (.xlsx)',
+    labelBatal: 'Tutup',
+    htmlKonten: `
+      <div class="dnc-form-grid">
+        <div class="dnc-form-grup">
+          <label class="dnc-label" for="f-leger-kelas">Filter Kelas</label>
+          <select id="f-leger-kelas" class="dnc-select">
+            <option value="">Semua Kelas / Peserta</option>
+            ${kelasList.map(k => `<option value="${esc(k.id)}" ${kelasDefault === k.id ? 'selected' : ''}>${esc(k.kodeKelas)} - ${esc(k.namaKelas)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="dnc-form-grup">
+          <label class="dnc-label" for="f-leger-mode">Aturan Nilai Percobaan (Maks 3x)</label>
+          <select id="f-leger-mode" class="dnc-select">
+            <option value="tertinggi" selected>Ambil Nilai Tertinggi dari Percobaan</option>
+            <option value="terbaru">Ambil Nilai Percobaan Terakhir</option>
+          </select>
+        </div>
+      </div>
+      <div id="info-leger-m6" class="dnc-form-bantuan"></div>
+      <div id="wadah-pratinjau-leger-m6"></div>`,
+    onMount: () => {
+      document.getElementById('f-leger-kelas')?.addEventListener('change', renderPratinjauLeger);
+      document.getElementById('f-leger-mode')?.addEventListener('change', renderPratinjauLeger);
+      renderPratinjauLeger();
+    },
+    onSubmit: async () => {
+      const kelasId = document.getElementById('f-leger-kelas')?.value || '';
+      const ambilNilaiMode = document.getElementById('f-leger-mode')?.value || 'tertinggi';
+      await eksporLegerNilaiExcel({ kelasId, ambilNilaiMode });
+    }
+  });
+}
+
+document.getElementById('btn-leger-excel-m6')?.addEventListener('click', () => bukaModalLegerNilaiM6());
 // ===== AKHIR BLOK: DNC_M6_HASIL_NILAI =====
 
 // ===== BLOK: DNC_M7_PENGGUNA =====
