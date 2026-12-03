@@ -7235,6 +7235,14 @@ function buatPetaAcakSiswa(paket) {
 function bukaModalTokenUjian(paketId) {
   const paket = cariById('paketAsas', paketId);
   if (!paket) return;
+  const riwayatAwal = ambilRiwayatPercobaanPaket(paket.id, penggunaAktif.id);
+  if (!riwayatAwal.sedangAktif && riwayatAwal.jumlahSelesai >= MAKS_PERCOBAAN_PAKET_SISWA) {
+    tampilkanToast(`Anda sudah mencapai batas maksimal ${MAKS_PERCOBAAN_PAKET_SISWA} kali pengerjaan untuk paket ini.`, 'error');
+    return;
+  }
+  const calonPercobaanKe = riwayatAwal.sedangAktif
+    ? riwayatAwal.sedangAktif.percobaanKeNomor
+    : (riwayatAwal.jumlahSelesai + 1);
 
   bukaModalFormDnc({
     judul: 'Verifikasi Token Ruang Asesmen Digital (RAD)',
@@ -7243,6 +7251,7 @@ function bukaModalTokenUjian(paketId) {
       <div class="dnc-pratinjau-soal dnc-mb-12">
         <strong>${esc(paket.judulPaket)}</strong>
         <div class="dnc-form-bantuan">${esc(namaMapelById(paket.mapelId))} • Durasi ${esc(paket.durasiMenit)} menit • ${(paket.daftarSoalIds || []).length} soal</div>
+        <div class="dnc-form-bantuan"><strong>Percobaan Ke-${calonPercobaanKe} dari ${MAKS_PERCOBAAN_PAKET_SISWA}</strong> (Sudah dikerjakan: ${riwayatAwal.jumlahSelesai} kali)</div>
       </div>
       <div class="dnc-form-grup">
         <label class="dnc-label" for="f-input-token">Masukkan Token Ujian (6 Karakter) *</label>
@@ -7263,12 +7272,22 @@ function bukaModalTokenUjian(paketId) {
 
       if (!stateMemori.bankSoal.length) await muatDataBankSoal();
 
-      const hasilId = `${paketTerbaru.id}_${penggunaAktif.id}`;
-      let hasil = await dbGetById(COLLECTIONS.hasilUjian, hasilId);
-      if (hasil && hasil.statusUjian !== 'Sedang Dikerjakan') {
-        throw new Error('Anda sudah menyelesaikan paket RAD ini.');
-      }
+      const semuaHasilTerbaru = await dbList(COLLECTIONS.hasilUjian, {
+        whereList: [['penggunaId', '==', penggunaAktif.id]]
+      });
+      const riwayatDb = ambilRiwayatPercobaanPaket(paketTerbaru.id, penggunaAktif.id, semuaHasilTerbaru);
+      let hasil = riwayatDb.sedangAktif;
+
       if (!hasil) {
+        if (riwayatDb.jumlahSelesai >= MAKS_PERCOBAAN_PAKET_SISWA) {
+          throw new Error(`Batas maksimal ${MAKS_PERCOBAAN_PAKET_SISWA} kali pengerjaan untuk paket ini sudah tercapai.`);
+        }
+        const percobaanKe = riwayatDb.jumlahSelesai + 1;
+        const baseId = `${paketTerbaru.id}_${penggunaAktif.id}`;
+        const kandidatIds = [baseId, `${baseId}_try2`, `${baseId}_try3`, `${baseId}_try_${Date.now()}`];
+        const terpakaiSet = new Set(riwayatDb.semua.map(h => h.id));
+        const hasilId = kandidatIds.find(cid => !terpakaiSet.has(cid)) || `${baseId}_try_${Date.now()}`;
+
         const { urutanSoalIds, urutanOpsiMap } = buatPetaAcakSiswa(paketTerbaru);
         const jawabanAwal = urutanSoalIds.map(sid => ({ soalId: sid, jawaban: '', ragu: false, skor: 0 }));
         hasil = await dbCreate(COLLECTIONS.hasilUjian, {
@@ -7276,6 +7295,7 @@ function bukaModalTokenUjian(paketId) {
           penggunaId: penggunaAktif.id,
           kelasId: penggunaAktif.kelasId,
           mapelId: paketTerbaru.mapelId,
+          percobaanKe,
           waktuMulaiKerja: new Date().toISOString(),
           waktuSelesaiKerja: null,
           statusUjian: 'Sedang Dikerjakan',
@@ -7304,9 +7324,11 @@ async function lanjutkanSesiUjianSiswa(paketId) {
     await muatM5RuangUjian(true);
     return;
   }
-  const hasilId = `${paketTerbaru.id}_${penggunaAktif.id}`;
-  const hasil = await dbGetById(COLLECTIONS.hasilUjian, hasilId) ||
-    stateMemori.hasilUjian.find(h => h.paketId === paketId && h.penggunaId === penggunaAktif.id);
+  const semuaHasilTerbaru = await dbList(COLLECTIONS.hasilUjian, {
+    whereList: [['penggunaId', '==', penggunaAktif.id]]
+  });
+  const riwayatDb = ambilRiwayatPercobaanPaket(paketTerbaru.id, penggunaAktif.id, semuaHasilTerbaru);
+  const hasil = riwayatDb.sedangAktif;
   if (!hasil || hasil.statusUjian !== 'Sedang Dikerjakan') {
     tampilkanToast('Sesi ujian sudah tidak aktif.', 'error');
     await muatM5RuangUjian(true);
