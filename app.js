@@ -8216,10 +8216,9 @@ function renderTabelHasil() {
 
                 return `
                   <tr>
-                    <td data-label="No"><strong>${idx + 1}</strong></td>
                     <td data-label="Peserta Didik">
                       <strong>${esc(s?.namaLengkap || h.penggunaId)}</strong>
-                      <div class="dnc-form-bantuan">${esc(s?.nomorInduk || '-')}${s?.role === 'Siswa Bimbel' ? ' • Bimbel' : ''}</div>
+                      <div class="dnc-form-bantuan">${esc(s?.nomorInduk || '-')}${s?.role === 'Siswa Bimbel' ? ' • Bimbel' : ''} • Percobaan Ke-${esc(h.percobaanKe || 1)} (${esc(formatHariTanggalPelaksanaan(h.waktuMulaiKerja || h.waktuSelesaiKerja || h.dibuat))})</div>
                     </td>
                     <td data-label="Kelas / Asal">${infoKelas}</td>
                     <td data-label="Status Ujian">
