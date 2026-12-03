@@ -1180,7 +1180,7 @@ async function muatDataPaket() {
 }
 
 async function muatDataHasil() {
-  const semua = await dbList(COLLECTIONS.hasilUjian, { urutDesc: 'dibuat', batas: 300 });
+  const semua = await dbList(COLLECTIONS.hasilUjian, { urutDesc: 'dibuat', batas: 2000 });
   if (adalahRoleGuru(penggunaAktif?.role)) {
     stateMemori.hasilUjian = semua.filter(h => bolehAksesHasilGuru(h));
   } else if (adalahRoleSiswa(penggunaAktif?.role)) {
