@@ -8475,6 +8475,15 @@ function analisisNomorBenarSalahHasil(hasil, daftarSoalIdsKanonik) {
   };
 }
 
+const NAMA_HARI_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+function formatHariTanggalPelaksanaan(val) {
+  const d = keDate(val);
+  if (!d) return '-';
+  const hari = NAMA_HARI_ID[d.getDay()] || '';
+  return `${hari}, ${formatTanggal(d, false)}`;
+}
+
 function cetakRekapTabelPaketM6(paketIdTarget = '') {
   const sumber = paketIdTarget
     ? dataHasilTersaring.filter(h => h.paketId === paketIdTarget)
@@ -8523,6 +8532,8 @@ function cetakRekapTabelPaketM6(paketIdTarget = '') {
       const kelasTeks = h.kelasId
         ? (cariById('kelas', h.kelasId)?.kodeKelas || '-')
         : `${h.kelasTeks || s?.kelasTeks || '-'}${h.asalSekolah || s?.asalSekolah ? ` — ${h.asalSekolah || s?.asalSekolah}` : ''}`;
+      const waktuKerja = formatHariTanggalPelaksanaan(h.waktuMulaiKerja || h.waktuSelesaiKerja || h.dibuat);
+      const infoPercobaan = Number(h.percobaanKe || 0) > 1 ? ` • Percobaan Ke-${h.percobaanKe}` : '';
       const analisis = analisisNomorBenarSalahHasil(h, daftarSoalIds);
       const teksBenar = analisis.benar.length ? analisis.benar.join(', ') : '-';
       const teksSalah = analisis.salah.length ? analisis.salah.join(', ') : '-';
@@ -8531,8 +8542,9 @@ function cetakRekapTabelPaketM6(paketIdTarget = '') {
           <td class="t-center">${idx + 1}</td>
           <td>
             <strong>${esc(s?.namaLengkap || h.penggunaId)}</strong>
-            <div class="sub-info">${esc(s?.nomorInduk || '-')} • ${esc(kelasTeks)}</div>
+            <div class="sub-info">${esc(s?.nomorInduk || '-')} • ${esc(kelasTeks)}${esc(infoPercobaan)}</div>
           </td>
+          <td>${esc(waktuKerja)}</td>
           <td class="t-center"><strong>${esc(h.skorAkhir ?? 0)}</strong></td>
           <td>
             <div class="jml-info">Benar: ${analisis.benar.length} dari ${analisis.totalSoal}</div>
@@ -8563,11 +8575,12 @@ function cetakRekapTabelPaketM6(paketIdTarget = '') {
         <table>
           <thead>
             <tr>
-              <th style="width:44px" class="t-center">No</th>
-              <th style="width:24%">Nama Siswa</th>
-              <th style="width:72px" class="t-center">Nilai</th>
-              <th style="width:32%">Nomor Soal Benar</th>
-              <th style="width:32%">Nomor Soal Salah</th>
+              <th style="width:40px" class="t-center">No</th>
+              <th style="width:21%">Nama Siswa</th>
+              <th style="width:15%">Hari &amp; Tanggal</th>
+              <th style="width:62px" class="t-center">Nilai</th>
+              <th style="width:29%">Nomor Soal Benar</th>
+              <th style="width:29%">Nomor Soal Salah</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
