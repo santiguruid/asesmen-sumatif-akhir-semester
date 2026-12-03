@@ -8051,6 +8051,7 @@ async function muatM6HasilNilai(paksa = false) {
   }
 
   const adalahSiswa = adalahRoleSiswa(penggunaAktif.role);
+  document.getElementById('btn-leger-excel-m6')?.classList.toggle('dnc-disembunyikan', adalahSiswa);
   document.getElementById('btn-ekspor-csv-nilai').classList.toggle('dnc-disembunyikan', adalahSiswa);
   document.getElementById('btn-cetak-nilai').classList.toggle('dnc-disembunyikan', adalahSiswa);
   document.getElementById('filter-kelas-hasil').classList.toggle('dnc-disembunyikan', adalahSiswa);
