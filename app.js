@@ -1168,6 +1168,7 @@ async function muatDataBankSoal() {
 
 async function muatDataPaket() {
   const semua = await dbList(COLLECTIONS.paketAsas, { urutDesc: 'dibuat', batas: 150 });
+  stateMemori.paketAsasSemua = semua;
   if (adalahRoleGuru(penggunaAktif?.role)) {
     stateMemori.paketAsas = semua.filter(p => bolehKelolaPaket(p));
   } else if (penggunaAktif?.role === 'Siswa') {
@@ -1181,6 +1182,7 @@ async function muatDataPaket() {
 
 async function muatDataHasil() {
   const semua = await dbList(COLLECTIONS.hasilUjian, { urutDesc: 'dibuat', batas: 2000 });
+  stateMemori.hasilUjianSemua = semua;
   if (adalahRoleGuru(penggunaAktif?.role)) {
     stateMemori.hasilUjian = semua.filter(h => bolehAksesHasilGuru(h));
   } else if (adalahRoleSiswa(penggunaAktif?.role)) {
