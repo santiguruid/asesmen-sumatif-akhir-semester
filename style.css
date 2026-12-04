@@ -2551,6 +2551,50 @@ body.dnc-mode-lockdown-siswa textarea {
 }
 
 /* ===== BLOK: DNC_RESPONSIF_HP ===== */
+@page {
+  size: A4 portrait;
+  margin: 14mm 14mm 16mm 14mm;
+}
+
+#dnc-area-cetak-individu {
+  display: none;
+}
+
+@media print {
+  body.dnc-mode-cetak-individu > *:not(#dnc-area-cetak-individu) {
+    display: none !important;
+  }
+
+  body.dnc-mode-cetak-individu #dnc-area-cetak-individu {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.dnc-mode-cetak-individu .dnc-cetak-halaman {
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  body.dnc-mode-cetak-individu .dnc-cetak-halaman:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .dnc-cetak-tabel th,
+  .dnc-cetak-tabel td {
+    border: 1px solid #000000 !important;
+    color: #000000 !important;
+    background: #FFFFFF !important;
+  }
+}
+
 @media (max-width: 1023px) and (min-width: 769px) {
   :root {
     --sidebar-w: 205px;
