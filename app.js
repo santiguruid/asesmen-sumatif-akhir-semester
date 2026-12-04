@@ -8044,6 +8044,391 @@ function hitungProgresSoalHasil(hasil, paket) {
   return { totalSoal, dijawab, belum, persen };
 }
 
+function bukaModalCetakRekapPerSiswaPdf() {
+  const kelasList = daftarKelasDiizinkan();
+  if (!kelasList.length) {
+    tampilkanToast('Belum ada data kelas yang tersedia.', 'error');
+    return;
+  }
+
+  const filterKelasAktif = document.getElementById('filter-kelas-hasil')?.value || '';
+  const kelasAwal = kelasList.some(k => k.id === filterKelasAktif) ? filterKelasAktif : kelasList[0].id;
+  const tglCetakDefault = formatHariTanggalPelaksanaan(new Date());
+
+  const ambilSiswaDalamKelas = kelasId => stateMemori.pengguna
+    .filter(u => normalisasiRoleDnc(u.role) === 'Siswa' && u.kelasId === kelasId && u.statusAktif !== false)
+    .sort((a, b) => String(a.namaLengkap || '').localeCompare(String(b.namaLengkap || ''), 'id', { sensitivity: 'base' }));
+
+  const perbaruiOpsiSiswa = kelasId => {
+    const selSiswa = document.getElementById('f-rekap-pdf-siswa');
+    const infoEl = document.getElementById('info-rekap-pdf-siswa');
+    if (!selSiswa) return;
+    const daftarSiswa = ambilSiswaDalamKelas(kelasId);
+    selSiswa.innerHTML = `<option value="semua">Semua Siswa dalam Kelas (${daftarSiswa.length} Siswa — 1 Dokumen PDF)</option>` +
+      daftarSiswa.map((s, idx) => `<option value="${esc(s.id)}">${idx + 1}. ${esc(s.namaLengkap)} (${esc(s.nomorInduk || '-')})</option>`).join('');
+    if (infoEl) {
+      infoEl.textContent = daftarSiswa.length
+        ? `Ditemukan ${daftarSiswa.length} peserta didik aktif. Memilih "Semua Siswa dalam Kelas" akan menggabungkan seluruh rapor siswa menjadi 1 dokumen PDF rapi (1 halaman per siswa).`
+        : 'Belum ada peserta didik aktif terdaftar pada kelas ini.';
+    }
+  };
+
+  bukaModalFormDnc({
+    judul: 'Cetak Rekap Nilai Masing-Masing Siswa (1 PDF)',
+    labelSimpan: 'Buka Pratinjau & Cetak PDF',
+    htmlKonten: `
+      <div class="dnc-pratinjau-soal dnc-mb-12">
+        <strong>Rekapitulasi Nilai Seluruh Mata Pelajaran Per Siswa</strong>
+        <div class="dnc-form-bantuan">Menampilkan seluruh mata pelajaran yang diikuti siswa dalam satu tabel rapi, dilengkapi tanggal cetak saat ini serta kolom tanda tangan <strong>Guru</strong> (kiri) dan <strong>Orang Tua / Wali Murid</strong> (kanan).</div>
+      </div>
+      <div class="dnc-form-grid">
+        <div class="dnc-form-grup">
+          <label class="dnc-label" for="f-rekap-pdf-kelas">Pilih Kelas *</label>
+          <select id="f-rekap-pdf-kelas" class="dnc-select">
+            ${kelasList.map(k => `<option value="${esc(k.id)}" ${k.id === kelasAwal ? 'selected' : ''}>${esc(k.kodeKelas)} - ${esc(k.namaKelas)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="dnc-form-grup">
+          <label class="dnc-label" for="f-rekap-pdf-mode-nilai">Nilai yang Diambil *</label>
+          <select id="f-rekap-pdf-mode-nilai" class="dnc-select">
+            <option value="tertinggi">Nilai Tertinggi dari Percobaan</option>
+            <option value="terakhir">Nilai Percobaan Terakhir</option>
+            <option value="pertama">Nilai Percobaan Pertama</option>
+          </select>
+        </div>
+        <div class="dnc-form-grup dnc-form-full">
+          <label class="dnc-label" for="f-rekap-pdf-siswa">Pilih Peserta Didik *</label>
+          <select id="f-rekap-pdf-siswa" class="dnc-select"></select>
+          <span id="info-rekap-pdf-siswa" class="dnc-form-bantuan"></span>
+        </div>
+        <div class="dnc-form-grup">
+          <label class="dnc-label" for="f-rekap-pdf-kota">Tempat / Kota Cetak</label>
+          <input id="f-rekap-pdf-kota" class="dnc-input" type="text" placeholder="Contoh: Kebumen / Yogyakarta" value="">
+        </div>
+        <div class="dnc-form-grup">
+          <label class="dnc-label" for="f-rekap-pdf-tanggal">Tanggal Cetak (Otomatis Hari Ini) *</label>
+          <input id="f-rekap-pdf-tanggal" class="dnc-input" type="text" value="${esc(tglCetakDefault)}" required>
+        </div>
+      </div>`,
+    onMount: () => {
+      const selKelas = document.getElementById('f-rekap-pdf-kelas');
+      perbaruiOpsiSiswa(kelasAwal);
+      selKelas?.addEventListener('change', () => perbaruiOpsiSiswa(selKelas.value));
+    },
+    onSubmit: async () => {
+      const kelasId = document.getElementById('f-rekap-pdf-kelas').value;
+      const siswaIdTarget = document.getElementById('f-rekap-pdf-siswa').value;
+      const modeNilai = document.getElementById('f-rekap-pdf-mode-nilai').value;
+      const kotaCetak = document.getElementById('f-rekap-pdf-kota').value.trim();
+      const tanggalCetak = document.getElementById('f-rekap-pdf-tanggal').value.trim() || formatHariTanggalPelaksanaan(new Date());
+
+      const kelasObj = cariById('kelas', kelasId);
+      let daftarSiswa = ambilSiswaDalamKelas(kelasId);
+      if (siswaIdTarget && siswaIdTarget !== 'semua') {
+        daftarSiswa = daftarSiswa.filter(s => s.id === siswaIdTarget);
+      }
+      if (!daftarSiswa.length) {
+        throw new Error('Tidak ada peserta didik aktif pada pilihan tersebut.');
+      }
+
+      tutupModalFormDnc();
+      cetakRekapPerSiswaSatuPdf({
+        kelasObj,
+        daftarSiswa,
+        modeNilai,
+        kotaCetak,
+        tanggalCetak
+      });
+    }
+  });
+}
+
+function cetakRekapPerSiswaSatuPdf({ kelasObj, daftarSiswa, modeNilai = 'tertinggi', kotaCetak = '', tanggalCetak = '' }) {
+  const semuaHasil = Array.isArray(stateMemori.hasilUjianSemua) && stateMemori.hasilUjianSemua.length
+    ? stateMemori.hasilUjianSemua
+    : (stateMemori.hasilUjian || []);
+  const semuaPaket = Array.isArray(stateMemori.paketAsasSemua) && stateMemori.paketAsasSemua.length
+    ? stateMemori.paketAsasSemua
+    : (stateMemori.paketAsas || []);
+
+  const hasilKelas = semuaHasil.filter(h =>
+    h.statusUjian !== 'Sedang Dikerjakan' &&
+    (!kelasObj?.id || h.kelasId === kelasObj.id)
+  );
+
+  const petaMapel = new Map();
+  (stateMemori.mataPelajaran || []).forEach(m => {
+    petaMapel.set(m.id, {
+      id: m.id,
+      kodeMapel: m.kodeMapel || '',
+      namaMapel: m.namaMapel || '-',
+      kkm: Number(m.kkm ?? 75),
+      urutanWaktu: Number.MAX_SAFE_INTEGER
+    });
+  });
+
+  semuaPaket.forEach(p => {
+    if (kelasObj?.id && Array.isArray(p.kelasIds) && !p.kelasIds.includes(kelasObj.id)) return;
+    if (p.mapelId && !petaMapel.has(p.mapelId)) {
+      petaMapel.set(p.mapelId, {
+        id: p.mapelId,
+        kodeMapel: '',
+        namaMapel: namaMapelById(p.mapelId),
+        kkm: 75,
+        urutanWaktu: Number.MAX_SAFE_INTEGER
+      });
+    }
+  });
+
+  hasilKelas.forEach(h => {
+    if (!h.mapelId) return;
+    if (!petaMapel.has(h.mapelId)) {
+      petaMapel.set(h.mapelId, {
+        id: h.mapelId,
+        kodeMapel: '',
+        namaMapel: namaMapelById(h.mapelId),
+        kkm: 75,
+        urutanWaktu: Number.MAX_SAFE_INTEGER
+      });
+    }
+    const tMs = keDate(h.waktuMulaiKerja || h.waktuSelesaiKerja || h.dibuat)?.getTime() || Number.MAX_SAFE_INTEGER;
+    const itemMapel = petaMapel.get(h.mapelId);
+    if (tMs < itemMapel.urutanWaktu) itemMapel.urutanWaktu = tMs;
+  });
+
+  const daftarMapelUrut = [...petaMapel.values()].sort((a, b) => {
+    if (a.urutanWaktu !== b.urutanWaktu) return a.urutanWaktu - b.urutanWaktu;
+    return String(a.namaMapel).localeCompare(String(b.namaMapel), 'id', { sensitivity: 'base' });
+  });
+
+  const namaGuruCetak = penggunaAktif?.namaLengkap || kelasObj?.waliKelas || '........................................';
+  const nipGuruCetak = penggunaAktif?.nomorInduk ? `NIP/ID. ${penggunaAktif.nomorInduk}` : '';
+  const barisTanggalTtd = `${kotaCetak ? `${kotaCetak}, ` : ''}${tanggalCetak || formatHariTanggalPelaksanaan(new Date())}`;
+  const infoKelasLabel = kelasObj ? `${kelasObj.kodeKelas} — ${kelasObj.namaKelas}` : '-';
+  const tahunAjaranLabel = kelasObj?.tahunAjaran || '2026/2027';
+
+  const pilihSkorMapel = listPercobaan => {
+    if (!listPercobaan.length) return null;
+    const urut = [...listPercobaan].sort((a, b) =>
+      (keDate(a.waktuMulaiKerja || a.waktuSelesaiKerja || a.dibuat)?.getTime() || 0) -
+      (keDate(b.waktuMulaiKerja || b.waktuSelesaiKerja || b.dibuat)?.getTime() || 0)
+    );
+    if (modeNilai === 'pertama') return urut[0];
+    if (modeNilai === 'terakhir') return urut[urut.length - 1];
+    return urut.reduce((best, cur) => (Number(cur.skorAkhir || 0) >= Number(best.skorAkhir || 0) ? cur : best), urut[0]);
+  };
+
+  const halamanSiswaHtml = daftarSiswa.map((siswa, idxSiswa) => {
+    const hasilSiswa = hasilKelas.filter(h => h.penggunaId === siswa.id);
+    let totalNilai = 0;
+    let jumlahMapelDinilai = 0;
+    let jumlahTuntas = 0;
+
+    const barisMapelHtml = daftarMapelUrut.map((mpl, idxMpl) => {
+      const catatanMapel = hasilSiswa.filter(h => h.mapelId === mpl.id);
+      const terpilih = pilihSkorMapel(catatanMapel);
+      const adaNilai = Boolean(terpilih);
+      const nilaiAngka = adaNilai ? bulatDua(Number(terpilih.skorAkhir || 0)) : null;
+      const tuntas = adaNilai && nilaiAngka >= mpl.kkm;
+      const tanggalUjian = adaNilai
+        ? formatHariTanggalPelaksanaan(terpilih.waktuMulaiKerja || terpilih.waktuSelesaiKerja || terpilih.dibuat)
+        : '-';
+      const namaPaketTeks = adaNilai
+        ? (semuaPaket.find(p => p.id === terpilih.paketId)?.judulPaket || terpilih.judulPaket || '-')
+        : 'Belum mengikuti asesmen';
+
+      if (adaNilai) {
+        totalNilai = bulatDua(totalNilai + nilaiAngka);
+        jumlahMapelDinilai++;
+        if (tuntas) jumlahTuntas++;
+      }
+
+      const statusTeks = !adaNilai
+        ? '<span class="badge-kosong">Belum Dikerjakan</span>'
+        : (terpilih.statusUjian === 'Menunggu Koreksi'
+          ? '<span class="badge-tunggu">Menunggu Koreksi</span>'
+          : (tuntas ? '<span class="badge-tuntas">Tuntas</span>' : '<span class="badge-belum">Belum Tuntas</span>'));
+
+      return `
+        <tr>
+          <td class="t-center">${idxMpl + 1}</td>
+          <td>
+            <strong>${esc(mpl.namaMapel)}</strong>
+            <div class="sub-paket">${esc(namaPaketTeks)}</div>
+          </td>
+          <td>${esc(tanggalUjian)}</td>
+          <td class="t-center">${esc(mpl.kkm)}</td>
+          <td class="t-center"><strong>${adaNilai ? esc(nilaiAngka) : '-'}</strong></td>
+          <td class="t-center">${statusTeks}</td>
+        </tr>`;
+    }).join('');
+
+    const rataRata = jumlahMapelDinilai > 0 ? bulatDua(totalNilai / jumlahMapelDinilai) : 0;
+
+    return `
+      <section class="lembar-siswa ${idxSiswa > 0 ? 'page-break' : ''}">
+        <header class="kop-rapor">
+          <h1>LAPORAN REKAPITULASI HASIL BELAJAR PESERTA DIDIK</h1>
+          <h2>RUANG ASESMEN DIGITAL (RAD) — TAHUN AJARAN ${esc(tahunAjaranLabel)}</h2>
+        </header>
+
+        <table class="tabel-identitas">
+          <tr>
+            <td style="width:18%">Nama Peserta Didik</td>
+            <td style="width:36%">: <strong>${esc(siswa.namaLengkap || '-')}</strong></td>
+            <td style="width:18%">Kelas / Rombel</td>
+            <td style="width:28%">: <strong>${esc(infoKelasLabel)}</strong></td>
+          </tr>
+          <tr>
+            <td>NIS / Nomor Induk</td>
+            <td>: <span class="mono">${esc(siswa.nomorInduk || '-')}</span></td>
+            <td>Tanggal Cetak</td>
+            <td>: ${esc(barisTanggalTtd)}</td>
+          </tr>
+        </table>
+
+        <table class="tabel-nilai">
+          <thead>
+            <tr>
+              <th style="width:38px" class="t-center">No</th>
+              <th style="width:33%">Mata Pelajaran</th>
+              <th style="width:20%">Hari &amp; Tanggal Ujian</th>
+              <th style="width:54px" class="t-center">KKM</th>
+              <th style="width:68px" class="t-center">Nilai</th>
+              <th style="width:17%" class="t-center">Keterangan</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${barisMapelHtml || '<tr><td colspan="6" class="t-center">Belum ada mata pelajaran terdaftar.</td></tr>'}
+          </tbody>
+          <tfoot>
+            <tr class="baris-ringkasan">
+              <td colspan="4" class="t-right"><strong>Jumlah Nilai (${jumlahMapelDinilai} Mata Pelajaran Dinilai)</strong></td>
+              <td class="t-center"><strong>${esc(totalNilai)}</strong></td>
+              <td class="t-center">Tuntas: <strong>${jumlahTuntas}/${jumlahMapelDinilai}</strong></td>
+            </tr>
+            <tr class="baris-ringkasan">
+              <td colspan="4" class="t-right"><strong>Nilai Rata-Rata Keseluruhan</strong></td>
+              <td class="t-center"><strong style="font-size:13px">${esc(rataRata)}</strong></td>
+              <td class="t-center">${jumlahMapelDinilai > 0 ? (rataRata >= 75 ? 'Baik' : 'Perlu Bimbingan') : '-'}</td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <div class="area-ttd">
+          <div class="kolom-ttd">
+            <div class="ttd-tanggal-spacer">&nbsp;</div>
+            <div>Mengetahui,</div>
+            <div><strong>Guru / Wali Kelas</strong></div>
+            <div class="ruang-paraf"></div>
+            <div class="nama-terang">${esc(namaGuruCetak)}</div>
+            ${nipGuruCetak ? `<div class="nip-teks">${esc(nipGuruCetak)}</div>` : ''}
+          </div>
+          <div class="kolom-ttd">
+            <div class="ttd-tanggal">${esc(barisTanggalTtd)}</div>
+            <div>Mengetahui,</div>
+            <div><strong>Orang Tua / Wali Murid</strong></div>
+            <div class="ruang-paraf"></div>
+            <div class="nama-terang">( ........................................ )</div>
+          </div>
+        </div>
+
+        <footer class="kaki-rapor">
+          <span>Dicetak pada ${esc(barisTanggalTtd)} • Peserta ${idxSiswa + 1} dari ${daftarSiswa.length}</span>
+          <span>DigitalNetCare@copyright</span>
+        </footer>
+      </section>`;
+  }).join('');
+
+  const namaFilePdf = `Rekap_Nilai_Siswa_${(kelasObj?.kodeKelas || 'Kelas').replace(/[^A-Za-z0-9_-]/g, '_')}`;
+  const dokumenHtml = `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>${esc(namaFilePdf)} - DigitalNetCare</title>
+  <style>
+    @page { size: A4 portrait; margin: 14mm 15mm; }
+    * { box-sizing: border-box; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #0F172A; font-size: 11.5px; line-height: 1.45; margin: 0; padding: 16px; background: #F1F5F9; }
+    .bar-aksi { max-width: 210mm; margin: 0 auto 14px; padding: 10px 14px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .bar-aksi-info { font-size: 12px; color: #334155; }
+    .bar-aksi-tombol { display: flex; gap: 8px; }
+    .btn-cetak { padding: 8px 16px; border: 1px solid #2563EB; background: #2563EB; color: #FFFFFF; font-weight: 700; border-radius: 6px; cursor: pointer; font-size: 12px; }
+    .btn-tutup { padding: 8px 14px; border: 1px solid #CBD5E1; background: #FFFFFF; color: #0F172A; font-weight: 700; border-radius: 6px; cursor: pointer; font-size: 12px; }
+    .lembar-siswa { max-width: 210mm; margin: 0 auto 18px; background: #FFFFFF; padding: 18px 22px; border: 1px solid #CBD5E1; border-radius: 6px; display: flex; flex-direction: column; min-height: 268mm; }
+    .kop-rapor { text-align: center; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 2.5px solid #0F172A; }
+    .kop-rapor h1 { font-size: 15px; margin: 0 0 3px; letter-spacing: 0.03em; }
+    .kop-rapor h2 { font-size: 12px; margin: 0; color: #1E40AF; font-weight: 700; }
+    .tabel-identitas { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 11.5px; }
+    .tabel-identitas td { padding: 3px 4px; vertical-align: top; }
+    .mono { font-family: "Courier New", Courier, monospace; font-weight: 700; }
+    .tabel-nilai { width: 100%; border-collapse: collapse; margin-top: 4px; }
+    .tabel-nilai th, .tabel-nilai td { border: 1px solid #334155; padding: 7px 8px; vertical-align: middle; text-align: left; }
+    .tabel-nilai thead th { background: #EFF6FF; color: #0F172A; font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; }
+    .tabel-nilai tfoot td { background: #F8FAFC; }
+    .sub-paket { font-size: 10px; color: #475569; margin-top: 2px; }
+    .t-center { text-align: center !important; }
+    .t-right { text-align: right !important; }
+    .badge-tuntas { color: #047857; font-weight: 700; }
+    .badge-belum { color: #B91C1C; font-weight: 700; }
+    .badge-tunggu { color: #B45309; font-weight: 700; }
+    .badge-kosong { color: #64748B; }
+    .area-ttd { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-top: 28px; padding: 0 14px; page-break-inside: avoid; }
+    .kolom-ttd { width: 42%; text-align: center; font-size: 11.5px; }
+    .ttd-tanggal, .ttd-tanggal-spacer { margin-bottom: 4px; font-weight: 600; }
+    .ruang-paraf { height: 64px; }
+    .nama-terang { font-weight: 700; text-decoration: underline; }
+    .nip-teks { font-size: 10.5px; color: #334155; margin-top: 2px; }
+    .kaki-rapor { margin-top: auto; padding-top: 10px; border-top: 1px solid #CBD5E1; display: flex; justify-content: space-between; font-size: 10px; color: #475569; }
+    .page-break { page-break-before: always; }
+    @media print {
+      body { background: #FFFFFF; padding: 0; }
+      .bar-aksi { display: none !important; }
+      .lembar-siswa { max-width: none; margin: 0; padding: 0; border: none; border-radius: 0; min-height: 266mm; }
+      tr { page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bar-aksi">
+    <div class="bar-aksi-info">
+      <strong>Pratinjau 1 Dokumen PDF (${daftarSiswa.length} Siswa)</strong> — Pilih <em>Save as PDF / Simpan sebagai PDF</em> pada dialog cetak.
+    </div>
+    <div class="bar-aksi-tombol">
+      <button type="button" class="btn-cetak" onclick="window.print()">Simpan / Cetak 1 PDF</button>
+      <button type="button" class="btn-tutup" onclick="window.close()">Tutup</button>
+    </div>
+  </div>
+  ${halamanSiswaHtml}
+  <script>window.addEventListener('load',function(){setTimeout(function(){window.print();},280);});<\/script>
+</body>
+</html>`;
+
+  const jendela = window.open('', '_blank', 'width=960,height=780');
+  if (jendela) {
+    jendela.document.open();
+    jendela.document.write(dokumenHtml);
+    jendela.document.close();
+    return;
+  }
+
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  document.body.appendChild(iframe);
+  iframe.contentDocument.open();
+  iframe.contentDocument.write(dokumenHtml);
+  iframe.contentDocument.close();
+  setTimeout(() => {
+    try { iframe.contentWindow.focus(); iframe.contentWindow.print(); } catch (_) {}
+    setTimeout(() => iframe.remove(), 2000);
+  }, 300);
+}
+
 async function muatM6HasilNilai(paksa = false) {
   if (!sudahDimuat['DNC-M6'] || paksa) {
     await Promise.all([muatDataDasar(), muatDataPengguna(), muatDataBankSoal(), muatDataPaket()]);
