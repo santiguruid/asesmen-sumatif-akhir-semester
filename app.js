@@ -9049,6 +9049,12 @@ function cetakRekapTabelPaketM6(paketIdTarget = '') {
   }, 300);
 }
 
+document.addEventListener('click', e => {
+  if (e.target.closest('#btn-rekap-siswa-pdf-m6')) {
+    bukaModalCetakRekapPerSiswaPdf();
+  }
+});
+
 function eksporRekapNilaiCsv() {
   if (!dataHasilTersaring.length) {
     tampilkanToast('Tidak ada data hasil ujian untuk diekspor.', 'error');
