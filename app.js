@@ -7478,10 +7478,28 @@ async function mulaiLembarUjian(paket, hasil) {
     }
   });
 
+  const drafLokal = bacaDrafLokalUjian(hasil.id);
+  let pulihDariLokal = false;
+  if (drafLokal && Array.isArray(drafLokal.jawabanSiswa)) {
+    drafLokal.jawabanSiswa.forEach(jl => {
+      if (jl && jl.soalId && petaJawaban[jl.soalId]) {
+        const jDb = String(petaJawaban[jl.soalId].jawaban || '').trim();
+        const jLok = String(jl.jawaban || '').trim();
+        if (!jDb && jLok) {
+          petaJawaban[jl.soalId] = { ...petaJawaban[jl.soalId], ...jl };
+          pulihDariLokal = true;
+        }
+      }
+    });
+  }
+
+  await sinkronOffsetWaktuServerDnc();
+  const sekarangAkurat = waktuSekarangAkuratMs();
+
   const adalahModeBimbel = Boolean(paket.modeBimbel);
   let batasAkhirMs = null;
   if (!adalahModeBimbel) {
-    const batasMulaiPlusDurasi = (keDate(hasil.waktuMulaiKerja)?.getTime() || Date.now()) + Number(paket.durasiMenit || 60) * 60000;
+    const batasMulaiPlusDurasi = (keDate(hasil.waktuMulaiKerja)?.getTime() || sekarangAkurat) + Number(paket.durasiMenit || 60) * 60000;
     const batasJadwal = keDate(paket.waktuSelesai)?.getTime() || batasMulaiPlusDurasi;
     batasAkhirMs = Math.min(batasMulaiPlusDurasi, batasJadwal);
   }
@@ -7494,10 +7512,10 @@ async function mulaiLembarUjian(paket, hasil) {
     indeks: 0,
     batasAkhirMs,
     modeBimbel: adalahModeBimbel,
-    mulaiBimbelMs: keDate(hasil.waktuMulaiKerja)?.getTime() || Date.now(),
+    mulaiBimbelMs: keDate(hasil.waktuMulaiKerja)?.getTime() || sekarangAkurat,
     jumlahPelanggaran: Number(hasil.jumlahPelanggaran || 0),
     logPelanggaran: Array.isArray(hasil.logPelanggaran) ? [...hasil.logPelanggaran] : [],
-    kuotaSalahTerpakai: Number(hasil.kuotaSalahTerpakai || 0)
+    kuotaSalahTerpakai: Math.max(Number(hasil.kuotaSalahTerpakai || 0), Number(drafLokal?.kuotaSalahTerpakai || 0))
   };
   sedangSubmitUjian = false;
 
@@ -7522,8 +7540,13 @@ async function mulaiLembarUjian(paket, hasil) {
     aktifkanWakeLockSiswa();
   }
 
+  pasangListenerOnlineUjian();
   renderSoalAktifM5();
   mulaiCountdownUjian();
+  if (pulihDariLokal) {
+    tampilkanToast('Jawaban sebelumnya yang tersimpan di perangkat berhasil dipulihkan.', 'info');
+    autosaveJawabanUjian();
+  }
   if (!adalahModeBimbel) {
     pasangListenerPaketUjianBerjalan(paket.id);
   }
@@ -7533,8 +7556,9 @@ function mulaiCountdownUjian() {
   hentikanTimerUjian();
   const updateTimer = () => {
     if (!sesiUjianAktif) { hentikanTimerUjian(); return; }
+    const kiniMs = waktuSekarangAkuratMs();
     if (sesiUjianAktif.modeBimbel) {
-      const berlaluDetik = Math.max(0, Math.floor((Date.now() - (sesiUjianAktif.mulaiBimbelMs || Date.now())) / 1000));
+      const berlaluDetik = Math.max(0, Math.floor((kiniMs - (sesiUjianAktif.mulaiBimbelMs || kiniMs)) / 1000));
       const jam = String(Math.floor(berlaluDetik / 3600)).padStart(2, '0');
       const mnt = String(Math.floor((berlaluDetik % 3600) / 60)).padStart(2, '0');
       const dtk = String(berlaluDetik % 60).padStart(2, '0');
@@ -7542,7 +7566,7 @@ function mulaiCountdownUjian() {
       document.getElementById('m5-timer').classList.remove('kritis');
       return;
     }
-    const sisaDetik = Math.max(0, Math.floor((sesiUjianAktif.batasAkhirMs - Date.now()) / 1000));
+    const sisaDetik = Math.max(0, Math.floor((sesiUjianAktif.batasAkhirMs - kiniMs) / 1000));
     const jam = String(Math.floor(sisaDetik / 3600)).padStart(2, '0');
     const mnt = String(Math.floor((sisaDetik % 3600) / 60)).padStart(2, '0');
     const dtk = String(sisaDetik % 60).padStart(2, '0');
