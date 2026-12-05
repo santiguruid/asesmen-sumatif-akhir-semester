@@ -6543,6 +6543,23 @@ function bukaFormPaket(item = null) {
               <span id="f-paket-info-bobot" class="dnc-badge dnc-badge-biru">0 paket (0 soal)</span>
             </div>
           </div>
+          <div class="dnc-smartmix-box">
+            <div class="dnc-flex-between">
+              <strong style="font-size:12px;color:#1E3A8A">Generator Paket Otomatis (Smart Mix)</strong>
+              <span class="dnc-form-bantuan">Isi jumlah soal per tipe lalu klik Pilih Acak Otomatis</span>
+            </div>
+            <div class="dnc-smartmix-grid">
+              <label>PG<input id="sm-pg" class="dnc-input" style="height:32px" type="number" min="0" value="10"></label>
+              <label>PG Kompleks<input id="sm-pgk" class="dnc-input" style="height:32px" type="number" min="0" value="5"></label>
+              <label>Benar/Salah<input id="sm-bs" class="dnc-input" style="height:32px" type="number" min="0" value="0"></label>
+              <label>Isian Singkat<input id="sm-isian" class="dnc-input" style="height:32px" type="number" min="0" value="0"></label>
+              <label>Uraian<input id="sm-uraian" class="dnc-input" style="height:32px" type="number" min="0" value="0"></label>
+            </div>
+            <div class="dnc-flex-gap">
+              <button type="button" id="btn-smartmix-terapkan" class="dnc-tombol dnc-tombol-primer dnc-tombol-kecil">Pilih Acak Otomatis</button>
+              <button type="button" id="btn-smartmix-reset" class="dnc-tombol dnc-tombol-sekunder dnc-tombol-kecil">Kosongkan Pilihan</button>
+            </div>
+          </div>
           <div id="f-paket-soal-list" class="dnc-checklist-box" style="max-height:290px"></div>
         </div>
         <div class="dnc-form-grup dnc-form-full">
