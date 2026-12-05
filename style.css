@@ -2570,6 +2570,157 @@ body.dnc-mode-lockdown-siswa textarea {
   }
 }
 
+/* --- Gamifikasi Siswa (DNC-M5) --- */
+.dnc-gamif-kartu {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%);
+  color: #FFFFFF;
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: var(--shadow-sm);
+}
+
+.dnc-gamif-atas {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.dnc-gamif-stat-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dnc-gamif-pil {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dnc-lencana-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dnc-lencana-item {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dnc-lencana-item.terkunci {
+  opacity: 0.48;
+  filter: grayscale(0.6);
+}
+
+/* --- Generator Smart Mix (DNC-M4) --- */
+.dnc-smartmix-box {
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  border-radius: var(--radius);
+  padding: 12px;
+  margin-bottom: 10px;
+}
+
+.dnc-smartmix-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+
+.dnc-smartmix-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #1E3A8A;
+}
+
+/* --- Leaderboard Live Proyektor (DNC-M6) --- */
+.dnc-lb-podium {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.dnc-lb-kartu-juara {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  text-align: center;
+  background: var(--bg);
+}
+
+.dnc-lb-kartu-juara.juara-1 {
+  background: #FFFBEB;
+  border-color: #FCD34D;
+}
+
+.dnc-lb-kartu-juara.juara-2 {
+  background: #F8FAFC;
+  border-color: #CBD5E1;
+}
+
+.dnc-lb-kartu-juara.juara-3 {
+  background: #FFF7ED;
+  border-color: #FDBA74;
+}
+
+.dnc-lb-peringkat {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.dnc-lb-nama {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 4px;
+  word-break: break-word;
+}
+
+.dnc-lb-skor {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+@media (max-width: 768px) {
+  .dnc-smartmix-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .dnc-lb-podium {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* --- Cetak Berita Acara & Rekap Nilai --- */
 @media print {
   .dnc-sidebar,
