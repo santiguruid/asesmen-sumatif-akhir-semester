@@ -8529,10 +8529,18 @@ function renderTabelHasil() {
                 const infoKelas = h.kelasId
                   ? esc(cariById('kelas', h.kelasId)?.kodeKelas || '-')
                   : `${esc(h.kelasTeks || s?.kelasTeks || '-')}${h.asalSekolah || s?.asalSekolah ? `<div class="dnc-form-bantuan">${esc(h.asalSekolah || s?.asalSekolah)}</div>` : ''}`;
+                const tombolSertifikat = h.statusUjian !== 'Sedang Dikerjakan'
+                  ? `<button type="button" class="dnc-tombol dnc-tombol-aksen dnc-tombol-kecil" data-sertifikat-hasil="${esc(h.id)}">Sertifikat</button>`
+                  : '';
                 const aksiHtml = adalahSiswa
-                  ? `<button type="button" class="dnc-tombol dnc-tombol-sekunder dnc-tombol-kecil" data-rinci-hasil="${esc(h.id)}">Rincian</button>`
+                  ? `<div class="dnc-aksi-baris">
+                      <button type="button" class="dnc-tombol dnc-tombol-sekunder dnc-tombol-kecil" data-rinci-hasil="${esc(h.id)}">Rincian</button>
+                      ${tombolSertifikat}
+                    </div>`
                   : `<div class="dnc-aksi-baris">
                       <button type="button" class="dnc-tombol dnc-tombol-primer dnc-tombol-kecil" data-koreksi-hasil="${esc(h.id)}">Koreksi / Rincian</button>
+                      <button type="button" class="dnc-tombol dnc-tombol-sukses dnc-tombol-kecil" data-wa-hasil="${esc(h.id)}">Kirim WA</button>
+                      ${tombolSertifikat}
                       <button type="button" class="dnc-tombol dnc-tombol-bahaya dnc-tombol-kecil" data-reset-hasil="${esc(h.id)}">Reset Sesi</button>
                     </div>`;
 
