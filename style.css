@@ -2503,6 +2503,73 @@ body.dnc-mode-lockdown-siswa textarea {
   word-break: break-word;
 }
 
+/* --- Analisis Butir Soal (DNC-M6) --- */
+.dnc-analisis-ringkasan {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.dnc-analisis-stat {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dnc-analisis-stat span {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.dnc-analisis-stat strong {
+  font-size: 18px;
+  color: var(--text-main);
+}
+
+.dnc-analisis-bar-wrap {
+  min-width: 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dnc-analisis-bar-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: #E2E8F0;
+  overflow: hidden;
+}
+
+.dnc-analisis-bar-isi {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.dnc-analisis-bar-isi.mudah { background: var(--success); }
+.dnc-analisis-bar-isi.sedang { background: var(--accent); }
+.dnc-analisis-bar-isi.sukar { background: var(--danger); }
+
+@media (max-width: 768px) {
+  .dnc-analisis-ringkasan {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .dnc-analisis-bar-wrap {
+    min-width: 0;
+    width: 100%;
+    max-width: 180px;
+  }
+}
+
 /* --- Cetak Berita Acara & Rekap Nilai --- */
 @media print {
   .dnc-sidebar,
