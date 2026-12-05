@@ -7632,19 +7632,35 @@ function renderFeedbackInteraktifM5(jwb) {
 async function autosaveJawabanUjian() {
   if (!sesiUjianAktif) return;
   const badge = document.getElementById('m5-status-simpan');
-  badge.textContent = 'Menyimpan...';
-  badge.className = 'dnc-badge dnc-badge-amber';
+  simpanDrafLokalUjian(sesiUjianAktif.hasilId, sesiUjianAktif.petaJawaban, sesiUjianAktif.kuotaSalahTerpakai);
+
+  if (navigator.onLine === false) {
+    if (badge) {
+      badge.textContent = 'Offline (Tersimpan Lokal)';
+      badge.className = 'dnc-badge dnc-badge-amber';
+    }
+    return;
+  }
+
+  if (badge) {
+    badge.textContent = 'Menyimpan...';
+    badge.className = 'dnc-badge dnc-badge-amber';
+  }
   try {
     const arr = Object.values(sesiUjianAktif.petaJawaban);
     await dbUpdate(COLLECTIONS.hasilUjian, sesiUjianAktif.hasilId, {
       jawabanSiswa: arr,
       kuotaSalahTerpakai: Number(sesiUjianAktif.kuotaSalahTerpakai || 0)
     });
-    badge.textContent = 'Tersimpan otomatis';
-    badge.className = 'dnc-badge dnc-badge-hijau';
+    if (badge) {
+      badge.textContent = 'Tersimpan otomatis';
+      badge.className = 'dnc-badge dnc-badge-hijau';
+    }
   } catch (e) {
-    badge.textContent = 'Gagal autosave';
-    badge.className = 'dnc-badge dnc-badge-merah';
+    if (badge) {
+      badge.textContent = 'Tersimpan Lokal (Menunggu Koneksi)';
+      badge.className = 'dnc-badge dnc-badge-amber';
+    }
   }
 }
 
