@@ -7099,10 +7099,13 @@ function unduhSertifikatDigitalDnc(hasilId) {
 
   ctx.fillStyle = '#334155';
   ctx.font = '22px sans-serif';
+  const kelasLabel = hasil.kelasTeks ? hasil.kelasTeks : (siswa?.kelasTeks ? siswa.kelasTeks : '');
+  const sekolahLabel = hasil.asalSekolah ? hasil.asalSekolah : (siswa?.asalSekolah ? siswa.asalSekolah : '');
   const infoKelas = hasil.kelasId
     ? namaKelasById(hasil.kelasId)
-    : `${hasil.kelasTeks \vert{}\vert{} siswa?.kelasTeks \vert{}\vert{} ''}${hasil.asalSekolah || siswa?.asalSekolah ? ` — ${hasil.asalSekolah || siswa?.asalSekolah}` : ''}`;
-  ctx.fillText(`NIS/ID: ${siswa?.nomorInduk \vert{}\vert{} '-'}  •${infoKelas || 'Peserta Didik'}`, 600, 390);
+    : `${kelasLabel}${sekolahLabel ? ` — ${sekolahLabel}` : ''}`;
+  const nisLabel = siswa?.nomorInduk ? siswa.nomorInduk : '-';
+  ctx.fillText(`NIS/ID: ${nisLabel}  •  ${infoKelas || 'Peserta Didik'}`, 600, 390);
 
   ctx.fillStyle = '#0F172A';
   ctx.font = '24px sans-serif';
@@ -7111,7 +7114,6 @@ function unduhSertifikatDigitalDnc(hasilId) {
   ctx.font = '22px sans-serif';
   ctx.fillText(`Mata Pelajaran: ${namaMapel}  •  Tanggal: ${tanggal}`, 600, 495);
 
-  // Kotak skor
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(410, 535, 380, 115);
   ctx.strokeStyle = '#BFDBFE';
@@ -7123,7 +7125,15 @@ function unduhSertifikatDigitalDnc(hasilId) {
   ctx.fillText(String(skor), 600, 598);
   ctx.fillStyle = '#1E40AF';
   ctx.font = 'bold 20px sans-serif';
-  ctx.fillText(`STATUS: ${String(status).toUpperCase()}`, 600, 634);  // Footer ctx.fillStyle = '#64748B'; ctx.font = '16px sans-serif'; ctx.fillText('DigitalNetCare@copyright — Dicetak otomatis dari Portal Ruang Asesmen Digital (RAD)', 600, 725);  c.toBlob(blob => { if (!blob) return; const namaFile = `Sertifikat_RAD_${String(siswa?.namaLengkap || 'Siswa').replace(/[^A-Za-z0-9]+/g, '_')}.png`;
+  ctx.fillText(`STATUS: ${String(status).toUpperCase()}`, 600, 634);
+
+  ctx.fillStyle = '#64748B';
+  ctx.font = '16px sans-serif';
+  ctx.fillText('DigitalNetCare@copyright — Dicetak otomatis dari Portal Ruang Asesmen Digital (RAD)', 600, 725);
+
+  c.toBlob(blob => {
+    if (!blob) return;
+    const namaFile = `Sertifikat_RAD_${String(siswa?.namaLengkap || 'Siswa').replace(/[^A-Za-z0-9]+/g, '_')}.png`;
     unduhBlobFile(blob, namaFile);
     tampilkanToast('Kartu Apresiasi / Sertifikat PNG berhasil diunduh!');
   }, 'image/png');
