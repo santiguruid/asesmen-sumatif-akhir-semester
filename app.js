@@ -9903,7 +9903,7 @@ function renderTabelPengguna() {
                       <tr>
                         <td data-label="No"><strong>${idx + 1}</strong></td>
                         <td data-label="Nomor Induk"><span class="dnc-mono">${esc(u.nomorInduk)}</span></td>
-                        <td data-label="Nama Lengkap"><strong>${esc(u.namaLengkap)}</strong></td>
+                        <td data-label="Nama Lengkap"><strong>${esc(u.namaLengkap)}</strong>${u.noWaOrtu ? `<div class="dnc-form-bantuan">WA Ortu: <span class="dnc-mono">${esc(u.noWaOrtu)}</span></div>` : ''}</td>
                         <td data-label="Email">${esc(u.email)}</td>
                         <td data-label="Status">${badgeStatus(u.statusAktif !== false ? 'Aktif' : 'Nonaktif')}</td>
                         <td class="dnc-sel-aksi">
