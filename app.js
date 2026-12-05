@@ -10162,6 +10162,7 @@ function bukaFormPengguna(item = null) {
         const r = e.target.value;
         document.getElementById('grup-kelas-user').classList.toggle('dnc-disembunyikan', r !== 'Siswa');
         document.getElementById('grup-bimbel-user').classList.toggle('dnc-disembunyikan', r !== 'Siswa Bimbel');
+        document.getElementById('grup-wa-ortu-user')?.classList.toggle('dnc-disembunyikan', !adalahRoleSiswa(r));
         document.getElementById('grup-mapel-user').classList.toggle('dnc-disembunyikan', !adalahRoleGuru(r));
         document.getElementById('grup-kelas-guru').classList.toggle('dnc-disembunyikan', !adalahRoleGuru(r));
       });
@@ -10176,6 +10177,7 @@ function bukaFormPengguna(item = null) {
       const kelasIds = adalahRoleGuru(role) ? [...document.querySelectorAll('input[name="f-kelas-guru"]:checked')].map(el => el.value) : [];
       const asalSekolah = role === 'Siswa Bimbel' ? (document.getElementById('f-asalSekolahUser')?.value || '').trim() : '';
       const kelasTeks = role === 'Siswa Bimbel' ? (document.getElementById('f-kelasTeksUser')?.value || '').trim() : '';
+      const noWaOrtu = adalahRoleSiswa(role) ? normalisasiNoWaId(document.getElementById('f-noWaOrtuUser')?.value || '') : '';
       const mapelIds = adalahRoleGuru(role) ? [...document.querySelectorAll('input[name="f-mapel-guru"]:checked')].map(el => el.value) : [];
       const statusAktif = document.getElementById('f-statusUser').checked;
 
@@ -10184,6 +10186,9 @@ function bukaFormPengguna(item = null) {
       if (role === 'Siswa Bimbel') {
         if (!asalSekolah || !kelasTeks) throw new Error('Asal sekolah dan kelas wajib diisi untuk Siswa Bimbel.');
         if (!/^[a-z0-9._%+-]+@gmail\.com$/i.test(email)) throw new Error('Email Siswa Bimbel wajib menggunakan akun Gmail (@gmail.com).');
+      }
+      if (noWaOrtu && (noWaOrtu.length < 10 || noWaOrtu.length > 15)) {
+        throw new Error('Nomor WhatsApp orang tua tidak valid (gunakan 10–15 digit, mis. 081234567890).');
       }
       if (!item && password.length < 6) throw new Error('Password akun baru minimal 6 karakter.');
       if (item && password && password.length < 6) throw new Error('Password baru minimal 6 karakter.');
@@ -10198,6 +10203,9 @@ function bukaFormPengguna(item = null) {
       }
 
       const payload = { email, namaLengkap, nomorInduk, role, kelasId, kelasIds, mapelIds, statusAktif };
+      if (adalahRoleSiswa(role)) {
+        payload.noWaOrtu = noWaOrtu;
+      }
       if (role === 'Siswa Bimbel') {
         payload.asalSekolah = asalSekolah;
         payload.kelasTeks = kelasTeks;
