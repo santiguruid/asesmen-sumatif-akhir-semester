@@ -10120,6 +10120,11 @@ function bukaFormPengguna(item = null) {
             </div>
           </div>
         </div>
+        <div id="grup-wa-ortu-user" class="dnc-form-grup dnc-form-full ${!adalahRoleSiswa(roleAwal) ? 'dnc-disembunyikan' : ''}">
+          <label class="dnc-label" for="f-noWaOrtuUser">No. WhatsApp Orang Tua / Wali (Opsional)</label>
+          <input id="f-noWaOrtuUser" class="dnc-input" type="tel" placeholder="Contoh: 081234567890 atau 6281234567890" value="${esc(item?.noWaOrtu || '')}">
+          <span class="dnc-form-bantuan">Dipakai untuk tombol Kirim WA 1-klik laporan nilai siswa oleh Admin &amp; Guru (awalan 08 otomatis diubah ke 628).</span>
+        </div>
         <div id="grup-mapel-user" class="dnc-form-grup dnc-form-full ${!adalahRoleGuru(roleAwal) ? 'dnc-disembunyikan' : ''}">
           <label class="dnc-label">Mata Pelajaran yang Diampu (Opsional — Guru dapat menambah mapel &amp; KKM sendiri)</label>
           <div class="dnc-checklist-box" style="max-height:130px">
