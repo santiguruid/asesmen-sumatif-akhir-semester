@@ -9126,6 +9126,143 @@ function cetakRekapTabelPaketM6(paketIdTarget = '') {
   }, 300);
 }
 
+let paketLeaderboardLiveAktif = '';
+
+function renderIsiLeaderboardLiveM6() {
+  if (!paketLeaderboardLiveAktif) return;
+  const wadah = document.getElementById('dnc-lb-live-konten');
+  if (!wadah) {
+    paketLeaderboardLiveAktif = '';
+    return;
+  }
+
+  const peserta = (stateMemori.hasilUjian || [])
+    .filter(h => h.paketId === paketLeaderboardLiveAktif)
+    .map(h => {
+      const s = cariById('pengguna', h.penggunaId);
+      const paketObj = cariInfoPaketHasil(h);
+      const prog = hitungProgresSoalHasil(h, paketObj);
+      let skorLive = Number(h.skorAkhir || 0);
+      if (h.statusUjian === 'Sedang Dikerjakan') {
+        const daftarIds = paketObj?.daftarSoalIds || h.urutanSoalIds || [];
+        const totalMaks = bulatDua(daftarIds.reduce((acc, sid) => acc + poinEfektifSoal(cariById('bankSoal', sid)), 0));
+        let dapat = 0;
+        (h.jawabanSiswa || []).forEach(j => {
+          const sl = cariById('bankSoal', j.soalId);
+          if (sl && sl.tipeSoal !== 'Uraian') dapat = bulatDua(dapat + hitungSkorButirOtomatis(sl, j.jawaban));
+        });
+        skorLive = totalMaks > 0 ? bulatDua((dapat / totalMaks) * 100) : 0;
+      }
+      return {
+        nama: s?.namaLengkap || h.penggunaId,
+        kelas: h.kelasId ? (cariById('kelas', h.kelasId)?.kodeKelas || '-') : (h.kelasTeks || s?.kelasTeks || '-'),
+        status: h.statusUjian || 'Sedang Dikerjakan',
+        dijawab: prog.dijawab,
+        totalSoal: prog.totalSoal,
+        persen: prog.persen,
+        skor: skorLive
+      };
+    })
+    .sort((a, b) => (b.skor - a.skor) || (b.dijawab - a.dijawab) || a.nama.localeCompare(b.nama, 'id'));
+
+  if (!peserta.length) {
+    wadah.innerHTML = '<div class="dnc-kosong-box">Menunggu peserta masuk ke ruang ujian...</div>';
+    return;
+  }
+
+  const top3 = peserta.slice(0, 3);
+  const labelJuara = ['🥇 Juara 1', '🥈 Juara 2', '🥉 Juara 3'];
+  const podiumHtml = `
+    <div class="dnc-lb-podium">
+      ${top3.map((p, idx) => `
+        <div class="dnc-lb-kartu-juara juara-${idx + 1}">
+          <div class="dnc-lb-peringkat">${labelJuara[idx]}</div>
+          <div class="dnc-lb-nama">${esc(p.nama)}</div>
+          <div class="dnc-form-bantuan">${esc(p.kelas)} • ${p.dijawab}/${p.totalSoal} soal</div>
+          <div class="dnc-lb-skor">${esc(p.skor)}</div>
+        </div>`).join('')}
+    </div>`;
+
+  const tabelHtml = `
+    <div class="dnc-pembungkus-tabel">
+      <table class="dnc-tabel dnc-tabel-padat">
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Nama Peserta</th>
+            <th>Kelas</th>
+            <th>Status</th>
+            <th>Progres</th>
+            <th>Skor Live</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${peserta.map((p, i) => `
+            <tr>
+              <td data-label="Rank"><strong>#${i + 1}</strong></td>
+              <td data-label="Nama Peserta"><strong>${esc(p.nama)}</strong></td>
+              <td data-label="Kelas">${esc(p.kelas)}</td>
+              <td data-label="Status">${p.status === 'Sedang Dikerjakan' ? '<span class="dnc-badge dnc-badge-hijau"><span class="dnc-dot-live"></span>Live</span>' : badgeStatus(p.status)}</td>
+              <td data-label="Progres">${p.dijawab}/${p.totalSoal} (${p.persen}%)</td>
+              <td data-label="Skor Live"><strong style="font-size:15px;color:var(--primary)">${esc(p.skor)}</strong></td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+
+  wadah.innerHTML = podiumHtml + tabelHtml;
+}
+
+function bukaModalLeaderboardLiveM6(paketId) {
+  const contoh = (stateMemori.hasilUjian || []).find(h => h.paketId === paketId);
+  const paketObj = contoh ? cariInfoPaketHasil(contoh) : cariById('paketAsas', paketId);
+  paketLeaderboardLiveAktif = paketId;
+
+  bukaModalFormDnc({
+    judul: `🏆 Leaderboard Live — ${paketObj?.judulPaket || 'Kuis RAD'}`,
+    lebar: true,
+    tampilSimpan: false,
+    labelBatal: 'Tutup Layar Live',
+    htmlKonten: `
+      <div class="dnc-live-bar-m6 dnc-mb-12">
+        <div class="dnc-flex-gap">
+          <span class="dnc-dot-live"></span>
+          <span>Mode Proyektor Kelas Aktif — Skor &amp; peringkat diperbarui otomatis secara realtime</span>
+        </div>
+        <button type="button" id="btn-refresh-lb-live" class="dnc-tombol dnc-tombol-sekunder dnc-tombol-kecil">Segarkan</button>
+      </div>
+      <div id="dnc-lb-live-konten"></div>`,
+    onMount: () => {
+      renderIsiLeaderboardLiveM6();
+      document.getElementById('btn-refresh-lb-live')?.addEventListener('click', () => renderIsiLeaderboardLiveM6());
+    }
+  });
+}
+
+function kirimLaporanWaHasilM6(hasilId) {
+  const h = cariById('hasilUjian', hasilId);
+  if (!h) return;
+  const s = cariById('pengguna', h.penggunaId);
+  const p = cariInfoPaketHasil(h);
+  const mapel = namaMapelById(h.mapelId);
+  const tanggal = formatTanggal(h.waktuSelesaiKerja || h.waktuMulaiKerja || h.dibuat, true);
+  const catatan = h.catatanKoreksi ? `\nCatatan Guru: ${h.catatanKoreksi}` : '';
+  const pesan = [
+    '*LAPORAN HASIL RUANG ASESMEN DIGITAL (RAD)*',
+    `Nama Siswa : ${s?.namaLengkap || h.penggunaId}`,
+    `NIS / ID   : ${s?.nomorInduk || '-'}`,
+    `Paket      : ${p?.judulPaket || '-'}`,
+    `Mapel      : ${mapel}`,
+    `Waktu      : ${tanggal}`,
+    `Nilai Akhir: *${h.skorAkhir ?? 0}*`,
+    `Ketuntasan : *${h.statusKetuntasan || h.statusUjian || '-'}*${catatan}`,
+    '',
+    '_Dikirim melalui Portal Ruang Asesmen Digital (RAD) - DigitalNetCare_'
+  ].join('\n');
+
+  window.open(`https://wa.me/?text=${encodeURIComponent(pesan)}`, '_blank', 'noopener');
+}
+
 function eksporRekapNilaiCsv() {
   if (!dataHasilTersaring.length) {
     tampilkanToast('Tidak ada data hasil ujian untuk diekspor.', 'error');
