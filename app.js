@@ -8000,6 +8000,7 @@ async function selesaikanUjianSiswa(otomatis = false, alasan = 'manual') {
     statusKetuntasan
   });
 
+  hapusDrafLokalUjian(hasilId);
   sesiUjianAktif = null;
   sedangSubmitUjian = false;
   nonaktifkanWakeLockSiswa();
