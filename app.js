@@ -8595,6 +8595,144 @@ function analisisNomorBenarSalahHasil(hasil, daftarSoalIdsKanonik) {
   };
 }
 
+function bukaModalAnalisisButirM6(paketId) {
+  const hasilPaket = dataHasilTersaring.filter(h => h.paketId === paketId && h.statusUjian !== 'Sedang Dikerjakan');
+  if (!hasilPaket.length) {
+    tampilkanToast('Belum ada peserta yang menyelesaikan paket ini untuk dianalisis.', 'info');
+    return;
+  }
+
+  const paketObj = cariInfoPaketHasil(hasilPaket[0]);
+  const daftarSoalIds = (Array.isArray(paketObj?.daftarSoalIds) && paketObj.daftarSoalIds.length)
+    ? paketObj.daftarSoalIds
+    : (Array.isArray(hasilPaket[0]?.urutanSoalIds) ? hasilPaket[0].urutanSoalIds : []);
+
+  if (!daftarSoalIds.length) {
+    tampilkanToast('Daftar butir soal pada paket ini tidak ditemukan.', 'error');
+    return;
+  }
+
+  const totalPeserta = hasilPaket.length;
+  const barisAnalisis = daftarSoalIds.map((soalId, idx) => {
+    const soal = cariById('bankSoal', soalId);
+    const bobot = poinEfektifSoal(soal);
+    let jmlBenar = 0;
+    let jmlParsial = 0;
+    let jmlSalah = 0;
+
+    hasilPaket.forEach(h => {
+      const j = (h.jawabanSiswa || []).find(x => x.soalId === soalId);
+      let skorButir = 0;
+      if (j) {
+        if (soal && soal.tipeSoal !== 'Uraian') {
+          skorButir = typeof j.skor === 'number' && j.skor <= bobot ? j.skor : hitungSkorButirOtomatis(soal, j.jawaban);
+        } else {
+          skorButir = Number(j.skor || 0);
+        }
+      }
+      if (bobot > 0 && skorButir >= bobot) jmlBenar++;
+      else if (bobot > 0 && skorButir > 0) jmlParsial++;
+      else jmlSalah++;
+    });
+
+    const persenBenar = totalPeserta > 0 ? Math.round((jmlBenar / totalPeserta) * 100) : 0;
+    let kategori = 'Sedang';
+    let kelasBar = 'sedang';
+    let badgeHtml = '<span class="dnc-badge dnc-badge-amber">Sedang</span>';
+    if (persenBenar >= 70) {
+      kategori = 'Mudah';
+      kelasBar = 'mudah';
+      badgeHtml = '<span class="dnc-badge dnc-badge-hijau">Mudah</span>';
+    } else if (persenBenar < 30) {
+      kategori = 'Sukar';
+      kelasBar = 'sukar';
+      badgeHtml = '<span class="dnc-badge dnc-badge-merah">Sukar</span>';
+    }
+
+    return {
+      no: idx + 1,
+      kodeSoal: soal?.kodeSoal || soalId,
+      tipeSoal: soal?.tipeSoal || '-',
+      pertanyaan: soal?.pertanyaan || '-',
+      jmlBenar,
+      jmlParsial,
+      jmlSalah,
+      persenBenar,
+      kategori,
+      kelasBar,
+      badgeHtml
+    };
+  });
+
+  const jmlMudah = barisAnalisis.filter(x => x.kategori === 'Mudah').length;
+  const jmlSedang = barisAnalisis.filter(x => x.kategori === 'Sedang').length;
+  const jmlSukar = barisAnalisis.filter(x => x.kategori === 'Sukar').length;
+
+  bukaModalFormDnc({
+    judul: `Analisis Butir Soal — ${paketObj?.judulPaket || 'Paket RAD'}`,
+    lebar: true,
+    tampilSimpan: false,
+    labelBatal: 'Tutup',
+    htmlKonten: `
+      <div class="dnc-flex-between dnc-mb-12">
+        <div class="dnc-form-bantuan">Berdasarkan <strong>${totalPeserta} peserta</strong> selesai • Mudah (&ge;70%), Sedang (30%–69%), Sukar (&lt;30%).</div>
+        <button type="button" id="btn-ekspor-analisis-csv" class="dnc-tombol dnc-tombol-sukses dnc-tombol-kecil">
+          <svg class="dnc-ikon"><use href="#icon-download"></use></svg>
+          <span>Ekspor CSV Analisis</span>
+        </button>
+      </div>
+      <div class="dnc-analisis-ringkasan">
+        <div class="dnc-analisis-stat"><span>Total Butir</span><strong>${barisAnalisis.length}</strong></div>
+        <div class="dnc-analisis-stat"><span>Mudah</span><strong style="color:var(--success)">${jmlMudah}</strong></div>
+        <div class="dnc-analisis-stat"><span>Sedang</span><strong style="color:var(--accent)">${jmlSedang}</strong></div>
+        <div class="dnc-analisis-stat"><span>Sukar</span><strong style="color:var(--danger)">${jmlSukar}</strong></div>
+      </div>
+      <div class="dnc-pembungkus-tabel">
+        <table class="dnc-tabel dnc-tabel-padat">
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>Kode &amp; Tipe</th>
+              <th>Ringkasan Soal</th>
+              <th>Benar / Salah</th>
+              <th>Tingkat Ketepatan</th>
+              <th>Kesukaran</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${barisAnalisis.map(r => `
+              <tr>
+                <td data-label="No"><strong>${r.no}</strong></td>
+                <td data-label="Kode &amp; Tipe"><span class="dnc-mono">${esc(r.kodeSoal)}</span><div class="dnc-form-bantuan">${esc(r.tipeSoal)}</div></td>
+                <td data-label="Ringkasan Soal"><div class="dnc-teks-potong" title="${esc(r.pertanyaan)}">${esc(r.pertanyaan)}</div></td>
+                <td data-label="Benar / Salah"><strong>${r.jmlBenar}</strong> benar • ${r.jmlSalah} salah${r.jmlParsial ? ` • ${r.jmlParsial} parsial` : ''}</td>
+                <td data-label="Tingkat Ketepatan">
+                  <div class="dnc-analisis-bar-wrap">
+                    <div style="font-size:11px;font-weight:700">${r.persenBenar}%</div>
+                    <div class="dnc-analisis-bar-track"><div class="dnc-analisis-bar-isi ${r.kelasBar}" style="width:${r.persenBenar}%"></div></div>
+                  </div>
+                </td>
+                <td data-label="Kesukaran">${r.badgeHtml}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`,
+    onMount: () => {
+      document.getElementById('btn-ekspor-analisis-csv')?.addEventListener('click', () => {
+        const header = ['No', 'KodeSoal', 'TipeSoal', 'Benar', 'Parsial', 'Salah', 'PersenBenar', 'TingkatKesukaran', 'Pertanyaan'];
+        const qCsv = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const rows = [header.join(',')];
+        barisAnalisis.forEach(r => {
+          rows.push([r.no, r.kodeSoal, r.tipeSoal, r.jmlBenar, r.jmlParsial, r.jmlSalah, `${r.persenBenar}%`, r.kategori, r.pertanyaan].map(qCsv).join(','));
+        });
+        const namaSlug = String(paketObj?.judulPaket || 'Paket').replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40);
+        unduhBlobFile(new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' }), `Analisis_Butir_${namaSlug}.csv`);
+        tampilkanToast('CSV Analisis Butir Soal berhasil diunduh.');
+      });
+    }
+  });
+}
+
 const NAMA_HARI_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
 function formatHariTanggalPelaksanaan(val) {
