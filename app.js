@@ -6781,6 +6781,79 @@ let timerUjianInterval = null;
 let sedangSubmitUjian = false;
 let unsubPaketSiswa = null;
 let unsubPaketAktif = null;
+let offsetWaktuServerMs = 0;
+let listenerOnlineUjianTerpasang = false;
+
+function kunciDrafLokalUjian(hasilId) {
+  return `dnc_rad_draf_${String(hasilId || '')}`;
+}
+
+function simpanDrafLokalUjian(hasilId, petaJawaban, kuotaSalahTerpakai = 0) {
+  if (!hasilId) return;
+  try {
+    localStorage.setItem(kunciDrafLokalUjian(hasilId), JSON.stringify({
+      disimpanPada: Date.now(),
+      kuotaSalahTerpakai: Number(kuotaSalahTerpakai || 0),
+      jawabanSiswa: Object.values(petaJawaban || {})
+    }));
+  } catch (_) {}
+}
+
+function bacaDrafLokalUjian(hasilId) {
+  if (!hasilId) return null;
+  try {
+    const raw = localStorage.getItem(kunciDrafLokalUjian(hasilId));
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function hapusDrafLokalUjian(hasilId) {
+  if (!hasilId) return;
+  try { localStorage.removeItem(kunciDrafLokalUjian(hasilId)); } catch (_) {}
+}
+
+async function sinkronOffsetWaktuServerDnc() {
+  try {
+    const t0 = Date.now();
+    const resp = await fetch(`${location.pathname}?_t=${t0}`, { method: 'HEAD', cache: 'no-store' });
+    const t1 = Date.now();
+    const dateHdr = resp.headers.get('date');
+    if (dateHdr) {
+      const serverMs = new Date(dateHdr).getTime();
+      if (!isNaN(serverMs)) {
+        const estimasiServerKini = serverMs + Math.round((t1 - t0) / 2);
+        offsetWaktuServerMs = estimasiServerKini - t1;
+      }
+    }
+  } catch (_) {}
+}
+
+function waktuSekarangAkuratMs() {
+  return Date.now() + offsetWaktuServerMs;
+}
+
+function pasangListenerOnlineUjian() {
+  if (listenerOnlineUjianTerpasang) return;
+  listenerOnlineUjianTerpasang = true;
+  window.addEventListener('online', () => {
+    if (sesiUjianAktif && !sedangSubmitUjian) {
+      tampilkanToast('Koneksi internet kembali terhubung. Menyinkronkan jawaban...', 'info');
+      autosaveJawabanUjian();
+    }
+  });
+  window.addEventListener('offline', () => {
+    if (sesiUjianAktif) {
+      const badge = document.getElementById('m5-status-simpan');
+      if (badge) {
+        badge.textContent = 'Offline (Tersimpan Lokal)';
+        badge.className = 'dnc-badge dnc-badge-amber';
+      }
+      tampilkanToast('Koneksi terputus. Jawaban tetap diamankan di perangkat dan akan tersinkron otomatis saat online.', 'info');
+    }
+  });
+}
 
 function hentikanTimerUjian() {
   if (timerUjianInterval) {
