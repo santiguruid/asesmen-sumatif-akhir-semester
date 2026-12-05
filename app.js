@@ -6992,7 +6992,17 @@ function hitungGamifikasiSiswa() {
     }
     const d = keDate(h.waktuSelesaiKerja || h.dibuat);
     if (d) {
-      const keyHari = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; hariAktifSet.add(keyHari); } });  // Hitung streak harian berturut-turut const hariUrut = [...hariAktifSet].sort(); let streak = 0; let maksStreak = 0; let prevMs = null; hariUrut.forEach(k => { const ms = new Date(`${k}T00:00:00`).getTime();
+      const keyHari = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      hariAktifSet.add(keyHari);
+    }
+  });
+
+  const hariUrut = [...hariAktifSet].sort();
+  let streak = 0;
+  let maksStreak = 0;
+  let prevMs = null;
+  hariUrut.forEach(k => {
+    const ms = new Date(`${k}T00:00:00`).getTime();
     if (prevMs !== null && Math.round((ms - prevMs) / 86400000) === 1) streak++;
     else streak = 1;
     if (streak > maksStreak) maksStreak = streak;
