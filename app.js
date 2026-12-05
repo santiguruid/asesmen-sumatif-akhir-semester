@@ -6969,6 +6969,156 @@ async function pasangListenerPaketUjianBerjalan(paketId) {
   } catch (_) {}
 }
 
+function hitungGamifikasiSiswa() {
+  const selesai = (stateMemori.hasilUjian || [])
+    .filter(h => h.penggunaId === penggunaAktif?.id && h.statusUjian !== 'Sedang Dikerjakan')
+    .sort((a, b) => (keDate(a.waktuSelesaiKerja || a.dibuat)?.getTime() || 0) - (keDate(b.waktuSelesaiKerja || b.dibuat)?.getTime() || 0));
+
+  let totalXp = 0;
+  let tuntasBeruntun = 0;
+  let maksTuntasBeruntun = 0;
+  let adaSempurna = false;
+  const hariAktifSet = new Set();
+
+  selesai.forEach(h => {
+    const skor = Number(h.skorAkhir || 0);
+    totalXp += 20 + Math.round(skor);
+    if (skor >= 100) adaSempurna = true;
+    if (h.statusKetuntasan === 'Tuntas') {
+      tuntasBeruntun++;
+      if (tuntasBeruntun > maksTuntasBeruntun) maksTuntasBeruntun = tuntasBeruntun;
+    } else {
+      tuntasBeruntun = 0;
+    }
+    const d = keDate(h.waktuSelesaiKerja || h.dibuat);
+    if (d) {
+      const keyHari = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; hariAktifSet.add(keyHari); } });  // Hitung streak harian berturut-turut const hariUrut = [...hariAktifSet].sort(); let streak = 0; let maksStreak = 0; let prevMs = null; hariUrut.forEach(k => { const ms = new Date(`${k}T00:00:00`).getTime();
+    if (prevMs !== null && Math.round((ms - prevMs) / 86400000) === 1) streak++;
+    else streak = 1;
+    if (streak > maksStreak) maksStreak = streak;
+    prevMs = ms;
+  });
+
+  const level = Math.floor(totalXp / 250) + 1;
+  const lencana = [
+    { ikon: '🏆', nama: 'Pejuang Tuntas', syarat: 'Tuntas 3x beruntun', aktif: maksTuntasBeruntun >= 3 },
+    { ikon: '💯', nama: 'Sempurna 100', syarat: 'Raih nilai 100', aktif: adaSempurna },
+    { ikon: '🔥', nama: 'Rajin Berlatih', syarat: 'Aktif 3 hari beruntun', aktif: maksStreak >= 3 },
+    { ikon: '🎯', nama: 'Penjelajah Soal', syarat: 'Selesaikan 5 paket', aktif: selesai.length >= 5 }
+  ];
+
+  return { totalXp, level, streak: maksStreak, jumlahSelesai: selesai.length, lencana };
+}
+
+function renderKartuGamifikasiM5() {
+  if (!penggunaAktif || !adalahRoleSiswa(penggunaAktif.role)) return '';
+  const g = hitungGamifikasiSiswa();
+  const lencanaHtml = g.lencana.map(l => `
+    <span class="dnc-lencana-item ${l.aktif ? '' : 'terkunci'}" title="${esc(l.syarat)}">
+      <span>${l.ikon}</span>
+      <span>${esc(l.nama)}</span>
+    </span>`).join('');
+
+  return `
+    <section class="dnc-gamif-kartu" aria-label="Pencapaian Siswa">
+      <div class="dnc-gamif-atas">
+        <div>
+          <div style="font-size:15px;font-weight:700">Halo, ${esc(penggunaAktif.namaLengkap || 'Siswa')}!</div>
+          <div style="font-size:12px;opacity:0.86">Kumpulkan XP dan buka semua lencana prestasimu di Ruang Asesmen Digital (RAD).</div>
+        </div>
+        <div class="dnc-gamif-stat-row">
+          <span class="dnc-gamif-pil">⭐ Level ${g.level}</span>
+          <span class="dnc-gamif-pil">⚡ ${g.totalXp} XP</span>
+          <span class="dnc-gamif-pil">🔥 Streak ${g.streak} Hari</span>
+          <span class="dnc-gamif-pil">✅ ${g.jumlahSelesai} Paket Selesai</span>
+        </div>
+      </div>
+      <div class="dnc-lencana-list">${lencanaHtml}</div>
+    </section>`;
+}
+
+function unduhSertifikatDigitalDnc(hasilId) {
+  const hasil = cariById('hasilUjian', hasilId);
+  if (!hasil) {
+    tampilkanToast('Data hasil ujian tidak ditemukan.', 'error');
+    return;
+  }
+  const siswa = cariById('pengguna', hasil.penggunaId) || penggunaAktif;
+  const paket = cariInfoPaketHasil(hasil);
+  const namaMapel = namaMapelById(hasil.mapelId);
+  const tanggal = formatTanggal(hasil.waktuSelesaiKerja || hasil.dibuat, false);
+  const skor = hasil.skorAkhir ?? 0;
+  const status = hasil.statusKetuntasan || hasil.statusUjian || 'Selesai';
+
+  const c = document.createElement('canvas');
+  c.width = 1200;
+  c.height = 800;
+  const ctx = c.getContext('2d');
+
+  // Latar belakang & bingkai elegan
+  const grad = ctx.createLinearGradient(0, 0, 1200, 800);
+  grad.addColorStop(0, '#F8FAFC');
+  grad.addColorStop(1, '#EFF6FF');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 1200, 800);
+
+  ctx.strokeStyle = '#1E40AF';
+  ctx.lineWidth = 14;
+  ctx.strokeRect(28, 28, 1144, 744);
+  ctx.strokeStyle = '#F59E0B';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(48, 48, 1104, 704);
+
+  // Header sertifikat
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#1E40AF';
+  ctx.font = 'bold 26px sans-serif';
+  ctx.fillText('RUANG ASESMEN DIGITAL (RAD) — BELAJAR, BERLATIH, BERPRESTASI', 600, 130);
+
+  ctx.fillStyle = '#0F172A';
+  ctx.font = 'bold 54px Georgia, serif';
+  ctx.fillText('KARTU APRESIASI PRESTASI', 600, 210);
+
+  ctx.fillStyle = '#64748B';
+  ctx.font = '24px sans-serif';
+  ctx.fillText('Diberikan dengan bangga kepada:', 600, 275);
+
+  ctx.fillStyle = '#2563EB';
+  ctx.font = 'bold 48px Georgia, serif';
+  ctx.fillText(String(siswa?.namaLengkap || '-').slice(0, 40), 600, 345);
+
+  ctx.fillStyle = '#334155';
+  ctx.font = '22px sans-serif';
+  const infoKelas = hasil.kelasId
+    ? namaKelasById(hasil.kelasId)
+    : `${hasil.kelasTeks \vert{}\vert{} siswa?.kelasTeks \vert{}\vert{} ''}${hasil.asalSekolah || siswa?.asalSekolah ? ` — ${hasil.asalSekolah || siswa?.asalSekolah}` : ''}`;
+  ctx.fillText(`NIS/ID: ${siswa?.nomorInduk \vert{}\vert{} '-'}  •${infoKelas || 'Peserta Didik'}`, 600, 390);
+
+  ctx.fillStyle = '#0F172A';
+  ctx.font = '24px sans-serif';
+  ctx.fillText(`Telah menyelesaikan: ${String(paket?.judulPaket || 'Paket RAD').slice(0, 56)}`, 600, 455);
+  ctx.fillStyle = '#475569';
+  ctx.font = '22px sans-serif';
+  ctx.fillText(`Mata Pelajaran: ${namaMapel}  •  Tanggal: ${tanggal}`, 600, 495);
+
+  // Kotak skor
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(410, 535, 380, 115);
+  ctx.strokeStyle = '#BFDBFE';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(410, 535, 380, 115);
+
+  ctx.fillStyle = '#059669';
+  ctx.font = 'bold 56px sans-serif';
+  ctx.fillText(String(skor), 600, 598);
+  ctx.fillStyle = '#1E40AF';
+  ctx.font = 'bold 20px sans-serif';
+  ctx.fillText(`STATUS: ${String(status).toUpperCase()}`, 600, 634);  // Footer ctx.fillStyle = '#64748B'; ctx.font = '16px sans-serif'; ctx.fillText('DigitalNetCare@copyright — Dicetak otomatis dari Portal Ruang Asesmen Digital (RAD)', 600, 725);  c.toBlob(blob => { if (!blob) return; const namaFile = `Sertifikat_RAD_${String(siswa?.namaLengkap || 'Siswa').replace(/[^A-Za-z0-9]+/g, '_')}.png`;
+    unduhBlobFile(blob, namaFile);
+    tampilkanToast('Kartu Apresiasi / Sertifikat PNG berhasil diunduh!');
+  }, 'image/png');
+}
+
 let filterKategoriBimbelM5 = '';
 let filterMapelBimbelM5 = '';
 let filterRiwayatBimbelM5 = '';
