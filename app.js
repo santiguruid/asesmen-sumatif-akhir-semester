@@ -8383,12 +8383,17 @@ function renderTabelHasil() {
           </button>
           ${!adalahSiswa ? `
             <div class="dnc-grup-halaman-aksi">
+              <button type="button" class="dnc-tombol dnc-tombol-sekunder dnc-tombol-kecil" data-analisis-paket-m6="${esc(g.kunci)}">Analisis Butir</button>
               <button type="button" class="dnc-tombol dnc-tombol-sekunder dnc-tombol-kecil" data-cetak-paket-m6="${esc(g.kunci)}">Cetak Tabel</button>
             </div>` : ''}
         </div>
         ${isiTabelHtml}
       </div>`;
   }).join('');
+
+  wadah.querySelectorAll('[data-analisis-paket-m6]').forEach(btn => {
+    btn.addEventListener('click', () => bukaModalAnalisisButirM6(btn.dataset.analisisPaketM6));
+  });
 }
 
 function bukaModalKoreksiHasil(hasilId, hanyaBaca = false) {
