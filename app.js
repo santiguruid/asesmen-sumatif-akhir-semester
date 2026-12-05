@@ -9279,6 +9279,58 @@ function bukaModalLeaderboardLiveM6(paketId) {
   });
 }
 
+function normalisasiNoWaId(raw) {
+  let digits = String(raw || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) digits = `62${digits.slice(1)}`;
+  else if (digits.startsWith('8')) digits = `62${digits}`;
+  return digits;
+}
+
+function bukaModalWaOrtuCepat(userId, onSetelahSimpan = null, wajibIsi = false) {
+  const s = cariById('pengguna', userId);
+  if (!s) {
+    tampilkanToast('Data akun siswa tidak ditemukan.', 'error');
+    return;
+  }
+
+  bukaModalFormDnc({
+    judul: wajibIsi ? 'Isi No. WA Orang Tua & Kirim Laporan' : 'Atur No. WA Orang Tua Siswa',
+    labelSimpan: wajibIsi ? 'Simpan & Buka WhatsApp' : 'Simpan No. WA',
+    htmlKonten: `
+      <div class="dnc-pratinjau-soal dnc-mb-12">
+        <strong>${esc(s.namaLengkap || '-')}</strong>
+        <div class="dnc-form-bantuan">NIS/ID: ${esc(s.nomorInduk || '-')} • Nomor ini akan tersimpan otomatis untuk pengiriman WA 1-klik berikutnya.</div>
+      </div>
+      <div class="dnc-form-grup">
+        <label class="dnc-label" for="f-cepat-wa-ortu">Nomor WhatsApp Orang Tua / Wali ${wajibIsi ? '*' : '(Opsional)'}</label>
+        <input id="f-cepat-wa-ortu" class="dnc-input" type="tel" placeholder="Contoh: 081234567890 atau 6281234567890" value="${esc(s.noWaOrtu || '')}" ${wajibIsi ? 'required' : ''}>
+        <span class="dnc-form-bantuan">Format awalan 08 otomatis dikonversi menjadi 628 agar langsung terhubung ke WhatsApp.</span>
+      </div>`,
+    onSubmit: async () => {
+      const mentah = (document.getElementById('f-cepat-wa-ortu')?.value || '').trim();
+      const noNorm = normalisasiNoWaId(mentah);
+      if (wajibIsi && !noNorm) {
+        throw new Error('Masukkan nomor WhatsApp orang tua terlebih dahulu.');
+      }
+      if (noNorm && (noNorm.length < 10 || noNorm.length > 15)) {
+        throw new Error('Nomor WhatsApp tidak valid (gunakan 10–15 digit, mis. 081234567890).');
+      }
+
+      await dbUpdate(COLLECTIONS.pengguna, s.id, { noWaOrtu: noNorm });
+      s.noWaOrtu = noNorm;
+      tutupModalFormDnc();
+      resetCacheMenu(['DNC-M7']);
+      if (menuAktif === 'DNC-M6') renderTabelHasil();
+      tampilkanToast(noNorm ? `No. WA orang tua ${s.namaLengkap} disimpan (${noNorm}).` : 'No. WA orang tua dikosongkan.');
+
+      if (typeof onSetelahSimpan === 'function' && noNorm) {
+        onSetelahSimpan(noNorm);
+      }
+    }
+  });
+}
+
 function kirimLaporanWaHasilM6(hasilId) {
   const h = cariById('hasilUjian', hasilId);
   if (!h) return;
@@ -9300,7 +9352,22 @@ function kirimLaporanWaHasilM6(hasilId) {
     '_Dikirim melalui Portal Ruang Asesmen Digital (RAD) - DigitalNetCare_'
   ].join('\n');
 
-  window.open(`https://wa.me/?text=${encodeURIComponent(pesan)}`, '_blank', 'noopener');
+  const bukaChat = noWa => {
+    const target = noWa ? `https://wa.me/${noWa}?text=${encodeURIComponent(pesan)}` : `https://wa.me/?text=${encodeURIComponent(pesan)}`;
+    window.open(target, '_blank', 'noopener');
+  };
+
+  const noWaTersimpan = normalisasiNoWaId(s?.noWaOrtu || '');
+  if (noWaTersimpan) {
+    bukaChat(noWaTersimpan);
+    return;
+  }
+
+  if (s && s.id) {
+    bukaModalWaOrtuCepat(s.id, noBaru => bukaChat(noBaru), true);
+  } else {
+    bukaChat('');
+  }
 }
 
 function eksporRekapNilaiCsv() {
