@@ -8634,6 +8634,9 @@ function renderTabelHasil() {
   wadah.querySelectorAll('[data-wa-hasil]').forEach(btn => {
     btn.addEventListener('click', () => kirimLaporanWaHasilM6(btn.dataset.waHasil));
   });
+  wadah.querySelectorAll('[data-atur-wa-siswa]').forEach(btn => {
+    btn.addEventListener('click', () => bukaModalWaOrtuCepat(btn.dataset.aturWaSiswa));
+  });
   wadah.querySelectorAll('[data-sertifikat-hasil]').forEach(btn => {
     btn.addEventListener('click', () => unduhSertifikatDigitalDnc(btn.dataset.sertifikatHasil));
   });
