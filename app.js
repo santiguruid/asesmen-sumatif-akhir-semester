@@ -8570,6 +8570,7 @@ function renderTabelHasil() {
                     <td data-label="Peserta Didik">
                       <strong>${esc(s?.namaLengkap || h.penggunaId)}</strong>
                       <div class="dnc-form-bantuan">${esc(s?.nomorInduk || '-')}${s?.role === 'Siswa Bimbel' ? ' • Bimbel' : ''} • Percobaan Ke-${esc(h.percobaanKe || 1)} (${esc(formatHariTanggalPelaksanaan(h.waktuMulaiKerja || h.waktuSelesaiKerja || h.dibuat))})</div>
+                      ${!adalahSiswa && s?.id ? `<div class="dnc-form-bantuan" style="margin-top:2px">WA Ortu: ${s.noWaOrtu ? `<span class="dnc-mono">${esc(s.noWaOrtu)}</span>` : '<em>belum diisi</em>'} <button type="button" data-atur-wa-siswa="${esc(s.id)}" style="border:none;background:none;color:var(--primary);font-weight:700;cursor:pointer;padding:0;text-decoration:underline;font-size:11px">${s.noWaOrtu ? 'Ubah' : '+ Isi WA'}</button></div>` : ''}
                     </td>
                     <td data-label="Kelas / Asal">${infoKelas}</td>
                     <td data-label="Status Ujian">
