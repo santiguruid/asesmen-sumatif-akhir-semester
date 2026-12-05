@@ -7427,13 +7427,14 @@ function ambilRiwayatPercobaanPaket(paketId, penggunaId, sumberList = stateMemor
 function renderGridUjianSiswa() {
   const grid = document.getElementById('grid-ujian-siswa');
   if (!grid) return;
+  const gamifHtml = renderKartuGamifikasiM5();
   const paketAktif = stateMemori.paketAsas.filter(p => p.statusPaket === 'Aktif');
   if (!paketAktif.length) {
-    grid.innerHTML = `<div class="dnc-kartu dnc-teks-tengah dnc-teks-muted" style="grid-column:1/-1">Belum ada jadwal ASAS aktif untuk kelas Anda saat ini.</div>`;
+    grid.innerHTML = `${gamifHtml}<div class="dnc-kartu dnc-teks-tengah dnc-teks-muted" style="grid-column:1/-1">Belum ada jadwal ASAS aktif untuk kelas Anda saat ini.</div>`;
     return;
   }
 
-  grid.innerHTML = paketAktif.map(p => {
+  grid.innerHTML = gamifHtml + paketAktif.map(p => {
     const riwayat = ambilRiwayatPercobaanPaket(p.id, penggunaAktif.id);
     const jmlSelesai = riwayat.jumlahSelesai;
     const sesiJalan = riwayat.sedangAktif;
