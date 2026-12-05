@@ -6596,6 +6596,45 @@ function bukaFormPaket(item = null) {
       document.getElementById('btn-gen-token').addEventListener('click', () => {
         document.getElementById('f-tokenUjian').value = buatTokenAcak(6);
       });
+      document.getElementById('btn-smartmix-terapkan')?.addEventListener('click', () => {
+        const targetMap = [
+          { tipe: 'Pilihan Ganda', jml: Math.max(0, Number(document.getElementById('sm-pg')?.value || 0)) },
+          { tipe: 'Pilihan Ganda Kompleks', jml: Math.max(0, Number(document.getElementById('sm-pgk')?.value || 0)) },
+          { tipe: 'Benar/Salah', jml: Math.max(0, Number(document.getElementById('sm-bs')?.value || 0)) },
+          { tipe: 'Isian Singkat', jml: Math.max(0, Number(document.getElementById('sm-isian')?.value || 0)) },
+          { tipe: 'Uraian', jml: Math.max(0, Number(document.getElementById('sm-uraian')?.value || 0)) }
+        ];
+        const totalDiminta = targetMap.reduce((a, b) => a + b.jml, 0);
+        if (totalDiminta <= 0) {
+          tampilkanToast('Masukkan minimal 1 jumlah soal pada komposisi Smart Mix.', 'error');
+          return;
+        }
+        const mapelDipilih = selMapel.value;
+        const poolMapel = stateMemori.bankSoal.filter(s =>
+          bolehKelolaSoal(s) && s.mapelId === mapelDipilih && s.statusAktif !== false
+        );
+        soalTerpilih.clear();
+        const kekurangan = [];
+        targetMap.forEach(({ tipe, jml }) => {
+          if (jml <= 0) return;
+          const kandidat = acakArray(poolMapel.filter(s => s.tipeSoal === tipe));
+          kandidat.slice(0, jml).forEach(s => soalTerpilih.add(s.id));
+          if (kandidat.length < jml) kekurangan.push(`${tipe} (${kandidat.length}/${jml})`);
+        });
+        if (selFilterTipe.value !== 'semua') selFilterTipe.value = 'semua';
+        renderChecklistSoal(mapelDipilih, selFilterTipe.value);
+        if (soalTerpilih.size === 0) {
+          tampilkanToast('Belum ada butir soal aktif milik Anda pada mata pelajaran ini.', 'error');
+        } else if (kekurangan.length) {
+          tampilkanToast(`Terpilih otomatis ${soalTerpilih.size} soal. Stok kurang pada: ${kekurangan.join(', ')}.`, 'info');
+        } else {
+          tampilkanToast(`Smart Mix berhasil memilih ${soalTerpilih.size} soal acak sesuai komposisi.`);
+        }
+      });
+      document.getElementById('btn-smartmix-reset')?.addEventListener('click', () => {
+        soalTerpilih.clear();
+        renderChecklistSoal(selMapel.value, selFilterTipe.value);
+      });
     },
     onSubmit: async () => {
       const judulPaket = document.getElementById('f-judulPaket').value.trim();
