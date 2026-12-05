@@ -7242,7 +7242,7 @@ function renderBankSoalBimbel() {
     return true;
   });
 
-  const filterBarHtml = `
+  const filterBarHtml = `${renderKartuGamifikasiM5()}
     <div class="dnc-kartu" style="grid-column:1/-1">
       <div class="dnc-bimbel-filter-bar" style="margin-bottom:8px">
         <select id="bmb-filter-kat" class="dnc-select dnc-select-filter" aria-label="Filter Kategori Bank Soal">
